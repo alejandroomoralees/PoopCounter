@@ -746,7 +746,6 @@
 
         <div class="flags">
           <label><input type="checkbox" id="perfect"><span>Perfect</span></label>
-          <label><input type="checkbox" id="lactosa"><span>Por lactosa</span></label>
           <label><input type="checkbox" id="masturbacion"><span>Masturbación</span></label>
         </div>
       </div>
@@ -1111,7 +1110,7 @@ function createTimer({ q, key, onStart, onRestore, onStop, onTick }){
 
 /* ---------- Formulario con hora, sitio y duración (váter y ducha) ---------- */
 
-function createForm({ q, tipo, timerKey, borradorKey, numeros, interruptores, opcionales = [], parecidos = () => true, nombre, onUpdate = () => {}, onSaved }){
+function createForm({ q, tipo, timerKey, borradorKey, numeros, interruptores, opcionales = [], fijos = {}, parecidos = () => true, nombre, onUpdate = () => {}, onSaved }){
   const store = stores[tipo];
   const form = q('form');
   const fecha = q('fecha'), hora = q('hora'), sitio = q('sitio'), duracion = q('duracion');
@@ -1234,6 +1233,7 @@ function createForm({ q, tipo, timerKey, borradorKey, numeros, interruptores, op
     entry.sitio = lugar;
     interruptores.forEach(i => { entry[i] = resto[i]; });
     opcionales.forEach(o => { entry[o] = resto[o]; });
+    Object.assign(entry, fijos);
     const saved = store.add(entry);
 
     // Se vacía todo menos el sitio, que suele repetirse
@@ -1471,7 +1471,8 @@ vater.history = createHistory({
 vater.form = createForm({
   q: $, tipo: 'vater', timerKey: TIMER_KEY, borradorKey: BORRADOR_KEY,
   numeros: ['duracion', 'papel'],
-  interruptores: ['perfect', 'lactosa', 'masturbacion'],
+  interruptores: ['perfect', 'masturbacion'],
+  fijos: { lactosa: 0 }, // ya no se pregunta, pero su columna sigue en la hoja
   opcionales: ['bristol'],
   nombre: 'Registro guardado',
   onUpdate(){ renderPaper(); renderBristol(); },
@@ -1776,12 +1777,6 @@ function trendHoras(entries){
   return seccion(titulo, columnas(horas, horas.map((n, h) => `A las ${h} h: ${plural(n, 'vez', 'veces')}`),
     horas.map((_, h) => h % 6 === 0 ? h : ''), resumen));
 }
-function trendGrupos(titulo, nombres, grupos, filas){
-  if(grupos.some(g => g.length < MIN_DATOS)){
-    return seccion(titulo, faltan(`Hacen falta al menos ${MIN_DATOS} registros de cada. Llevas ${grupos[0].length} ${nombres[0].toLowerCase()} y ${grupos[1].length} ${nombres[1].toLowerCase()}.`));
-  }
-  return seccion(titulo, tabla(['', ...nombres], [['Registros', ...grupos.map(g => g.length)], ...filas.map(([n, f]) => [n, ...grupos.map(f)])]));
-}
 function trendBristol(entries){
   const con = entries.filter(e => e.bristol);
   const titulo = 'Tipo de heces';
@@ -1820,8 +1815,6 @@ const tendencias = {
     return ['Tendencias de váter',
       trendPeriodos(l, [['Veces al día', alDia], duracion, papel, perfect]) +
       trendHoras(l) +
-      trendGrupos('Lactosa', ['Con lactosa', 'Sin lactosa'], [l.filter(e => e.lactosa), l.filter(e => !e.lactosa)],
-        [duracion, papel, perfect, ['Tipo medio', media('bristol')]]) +
       trendBristol(l) + trendSitios(l)];
   },
   ducha(l){
