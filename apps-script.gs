@@ -2,12 +2,13 @@
  * Código para la hoja de cálculo (Extensiones > Apps Script).
  *
  * 1. Sustituye todo el código del editor por este.
- * 2. Cambia CLAVE por una inventada por ti. No la subas a GitHub.
+ * 2. Escribe una clave inventada por ti entre las comillas de CLAVE, aquí debajo.
+ *    Es el único sitio que hay que tocar. No la subas a GitHub.
  * 3. Implementar > Gestionar implementaciones > lápiz > Versión: Nueva versión > Implementar.
  *    Así se mantiene la misma dirección; una implementación nueva tendría otra.
  * 4. En la app, abajo del todo: «Conectar con la hoja» y escribe la misma clave.
  */
-const CLAVE = 'CAMBIA-ESTO';
+const CLAVE = '';
 
 const IDS = '_ids'; // pestaña oculta con lo ya recibido, para no duplicar filas
 
@@ -39,7 +40,8 @@ function doPost(e) {
 function recibir(texto) {
   if (texto.slice(0, 3) !== 'v2:') return { status: 'error', error: 'version' };
   const { clave, accion, tipo, registro } = JSON.parse(texto.slice(3));
-  if (CLAVE === 'CAMBIA-ESTO' || clave !== CLAVE) return { status: 'error', error: 'clave' };
+  // Con la clave vacía no se acepta nada
+  if (!CLAVE || clave !== String(CLAVE)) return { status: 'error', error: 'clave' };
   if (accion === 'probar') return { status: 'ok' };
   if (!Object.keys(TIPOS).includes(tipo) || !registro || !registro.id) return { status: 'error', error: 'datos' };
 
