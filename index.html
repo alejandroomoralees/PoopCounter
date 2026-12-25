@@ -8,349 +8,474 @@
 <meta name="apple-mobile-web-app-title" content="Poop Counter">
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <title>Poop Counter</title>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   :root{
-    --bg-light: #F2F2F7;
-    --bg-dark: #000000;
-    --card-light: #FFFFFF;
-    --card-dark: #1C1C1E;
-    --ink: #000000;
-    --ink-dark: #FFFFFF;
-    --sub-light: #8A8A8E;
-    --sub-dark: #8E8E93;
-    --line-light: #D1D1D6;
-    --line-dark: #38383A;
-    --accent: #007AFF;
-    --ok: #34C759;
-  }
-  :root{
     color-scheme: light dark;
-    --bg: var(--bg-light);
-    --card: var(--card-light);
-    --fg: var(--ink);
-    --sub: var(--sub-light);
-    --line: var(--line-light);
+    --bg: #F2F2F7;
+    --card: #FFFFFF;
+    --fg: #000000;
+    --sub: #67676C;
+    --line: #DEDEE3;
+    --control: #EDEDF2;
+    --accent: #006AE0;
+    --accent-text: #0062D1;
+    --tint: #DCEBFF;
+    --ok: #1F7A3A;
+    --danger: #C9252D;
+    /* Papel: siempre blanco, sobre un hueco que lo hace resaltar */
+    --hollow: #E4E8EF;
+    --paper: #FFFFFF;
+    --paper-shade: #E9EDF3;
+    --perforation: #AEB6C3;
+    --core: #C39B74;
+    /* Veces al día en el calendario */
+    --n1: #84B9F3; --n1-fg: #000000;
+    --n2: #2370CD; --n2-fg: #FFFFFF;
+    --n3: #0E3D7E; --n3-fg: #FFFFFF;
   }
   @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --bg: var(--bg-dark);
-      --card: var(--card-dark);
-      --fg: var(--ink-dark);
-      --sub: var(--sub-dark);
-      --line: var(--line-dark);
+    :root{
+      --bg: #000000;
+      --card: #1C1C1E;
+      --fg: #FFFFFF;
+      --sub: #A1A1A8;
+      --line: #38383A;
+      --control: #2C2C2F;
+      --accent-text: #4DA3FF;
+      --tint: #12315A;
+      --danger: #FF6961;
+      --hollow: #0B0D11;
+      --paper: #ECEFF4;
+      --paper-shade: #CDD3DD;
+      --perforation: #8992A1;
+      --n1: #1757AC; --n1-fg: #FFFFFF;
+      --n2: #338CED; --n2-fg: #000000;
+      --n3: #B6D5F8; --n3-fg: #000000;
     }
-  }
-  :root[data-theme="dark"]{
-    --bg: var(--bg-dark);
-    --card: var(--card-dark);
-    --fg: var(--ink-dark);
-    --sub: var(--sub-dark);
-    --line: var(--line-dark);
   }
 
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
+  html{-webkit-text-size-adjust:100%; text-size-adjust:100%;}
   body{
     background:var(--bg);
     color:var(--fg);
-    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    font-size:17px;
+    line-height:1.3;
     min-height:100vh;
-    padding: max(20px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
-    display:flex;
-    justify-content:center;
+    padding:max(20px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
   }
-  .sheet{
-    width:100%;
-    max-width:460px;
+  button, input{font:inherit; color:inherit;}
+  button{
+    border:none;
+    background:none;
+    cursor:pointer;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
   }
-  header{
-    display:flex;
-    align-items:flex-end;
-    justify-content:space-between;
-    margin-bottom:24px;
-    padding-bottom:4px;
-  }
-  h1{
-    font-family:inherit;
-    font-size:34px;
-    font-weight:700;
-    margin:0;
-    letter-spacing:-0.02em;
-  }
-  .count{
-    font-size:14px;
-    color:var(--sub);
-    white-space:nowrap;
+  :focus-visible{outline:2px solid var(--accent-text); outline-offset:2px;}
+  .sr-only{
+    position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden;
+    clip-path:inset(50%); white-space:nowrap;
   }
 
-  .field{
-    margin-bottom:18px;
+  .sheet{max-width:460px; margin:0 auto;}
+  header{margin-bottom:16px;}
+  h1{font-size:34px; line-height:1.15; font-weight:700; letter-spacing:-0.02em; margin:0;}
+  h2{font-size:22px; line-height:1.2; font-weight:700; letter-spacing:-0.01em; margin:0;}
+  .last{margin:3px 0 0; font-size:15px; color:var(--sub);}
+
+  /* Grupo de filas, como en Ajustes de iOS */
+  .group{background:var(--card); border-radius:14px; overflow:hidden;}
+  .row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    min-height:50px;
+    padding:6px 16px;
+    position:relative;
   }
-  .field label{
-    display:block;
-    font-size:13px;
-    letter-spacing:0;
-    color:var(--sub);
-    margin-bottom:6px;
+  .row::before, .list > li::before{
+    content:'';
+    position:absolute; top:0; left:16px; right:0;
+    height:1px;
+    background:var(--line);
   }
-  input[type="date"],
-  input[type="time"],
-  input[type="number"],
-  input[type="text"],
-  select{
-    width:100%;
-    background:var(--card);
-    border:1px solid var(--line);
-    border-radius:10px;
-    padding:12px 12px;
-    font-family:inherit;
+  .row:first-child::before, .list > li:first-child::before{content:none;}
+
+  /* Cuándo */
+  .when{display:flex; gap:8px; min-width:0;}
+  .when input{
+    position:relative;
+    height:36px;
+    min-width:0;
+    padding:0 10px;
+    border:none;
+    border-radius:8px;
+    background:var(--control);
     font-size:16px;
-    color:var(--fg);
+    text-align:center;
     -webkit-appearance:none;
     appearance:none;
   }
-  input:focus, select:focus{
-    outline:none;
-    border-color:var(--accent);
+  .when input::-webkit-date-and-time-value{text-align:center;}
+  @media (max-width:899px){
+    /* Toda la casilla abre el selector, sin icono que robe sitio */
+    .when input::-webkit-calendar-picker-indicator{
+      position:absolute; inset:0; width:100%; height:100%;
+      margin:0; padding:0; opacity:0; cursor:pointer;
+    }
   }
 
-  .row2{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:12px;
-  }
-
-  .toggle-field label{margin-bottom:8px;}
-  .toggle{
-    display:flex;
-    background:var(--card);
-    border-radius:10px;
-    padding:3px;
-    gap:3px;
-  }
-  .toggle button{
+  /* Sitio */
+  .place input{
     flex:1;
-    padding:9px 8px;
-    background:transparent;
-    color:var(--fg);
+    min-width:0;
+    height:38px;
+    padding:0;
+    border:none;
+    outline:none;
+    background:none;
+    text-align:right;
+  }
+  .place input::placeholder{color:var(--sub);}
+  .place input::-webkit-calendar-picker-indicator{display:none !important;}
+  .place:focus-within{box-shadow:inset 0 0 0 2px var(--accent-text);}
+  .chips{
+    display:flex;
+    gap:8px;
+    padding:0 16px 12px;
+    overflow-x:auto;
+    scrollbar-width:none;
+  }
+  .chips::-webkit-scrollbar{display:none;}
+  .chips:empty{display:none;}
+  .chips button{
+    flex:none;
+    max-width:200px;
+    height:36px;
+    padding:0 14px;
+    border-radius:18px;
+    background:var(--control);
+    font-size:15px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .chips button:focus-visible{outline-offset:-2px;}
+  .chips button[aria-pressed="true"]{background:var(--accent); color:#FFFFFF;}
+
+  /* Duración y papel */
+  .stepper{display:flex; align-items:center;}
+  .stepper input{
+    width:52px;
+    height:36px;
+    padding:0;
     border:none;
     border-radius:8px;
-    font-family:inherit;
-    font-size:13px;
+    background:none;
+    font-size:20px;
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+    text-align:center;
+    -webkit-appearance:none;
+    appearance:textfield;
+    -moz-appearance:textfield;
+  }
+  .stepper input:focus-visible{outline-offset:-2px;}
+  .stepper input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
+  .stepper input::placeholder{color:var(--sub); font-weight:400;}
+  .stepper button{
+    position:relative;
+    width:44px;
+    height:36px;
+    padding:0;
+    border-radius:10px;
+    background:var(--control);
+    color:var(--accent-text);
+    font-size:22px;
+    line-height:1;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-touch-callout:none;
+  }
+  .stepper button::after{content:''; position:absolute; inset:-4px 0;}
+  .stepper button:active{background:var(--tint);}
+
+  /* El rollo: se tira del papel para marcar cuántos cuadros */
+  .paper{
+    --sq:28px;
+    position:relative;
+    height:60px;
+    margin:0 16px 14px;
+    border-radius:10px;
+    background:var(--hollow);
+    overflow:hidden;
+    cursor:grab;
+    touch-action:pan-y;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .paper:active{cursor:grabbing;}
+  .roll{position:absolute; left:8px; top:6px; z-index:1; filter:drop-shadow(1px 1px 1.5px rgba(20,35,60,.28));}
+  .strip{
+    position:absolute; left:44px; right:12px; top:17px;
+    height:32px;
+    display:flex;
+    filter:drop-shadow(0 1px 1px rgba(20,35,60,.22));
+  }
+  .strip i{
+    flex:0 1 var(--sq);
+    min-width:0;
+    background:var(--paper);
+    border-right:1px dashed var(--perforation);
+    animation:unroll .16s ease-out;
+  }
+  /* El último cuadro acaba en el borde rasgado */
+  .strip i:last-child{
+    border-right:none;
+    clip-path:polygon(0 0,100% 0,calc(100% - 3px) 12.5%,100% 25%,calc(100% - 3px) 37.5%,100% 50%,calc(100% - 3px) 62.5%,100% 75%,calc(100% - 3px) 87.5%,100% 100%,0 100%);
+  }
+  @keyframes unroll{from{flex-basis:0;}}
+  .paper p{
+    position:absolute; left:62px; right:12px; top:0;
+    margin:0;
+    line-height:60px;
+    font-size:14px;
+    color:var(--sub);
+    pointer-events:none;
+  }
+  .paper.out p{display:none;}
+
+  /* Interruptores */
+  .switch{cursor:pointer;}
+  .switch input{
+    -webkit-appearance:none;
+    appearance:none;
+    flex:none;
+    position:relative;
+    width:51px;
+    height:31px;
+    margin:0;
+    border-radius:16px;
+    background:var(--sub);
+    background:color-mix(in srgb, var(--sub) 45%, var(--card));
     cursor:pointer;
-    opacity:0.5;
-    transition: background 0.15s, opacity 0.15s;
+    transition:background .18s;
   }
-  .toggle button.active{
-    opacity:1;
-    background:var(--accent);
-    color:#FFFFFF;
-    box-shadow:0 1px 3px rgba(0,0,0,0.15);
+  .switch input::after{
+    content:'';
+    position:absolute; top:2px; left:2px;
+    width:27px; height:27px;
+    border-radius:50%;
+    background:#FFFFFF;
+    box-shadow:0 2px 5px rgba(0,0,0,.22);
+    transition:transform .18s;
   }
+  .switch input:checked{background:var(--accent);}
+  .switch input:checked::after{transform:translateX(20px);}
 
   .submit{
     width:100%;
-    padding:15px;
-    margin-top:6px;
-    background:var(--line);
-    color:var(--bg);
-    border:none;
+    min-height:52px;
+    margin-top:16px;
     border-radius:14px;
-    font-family:inherit;
-    font-size:17px;
+    background:var(--tint);
+    color:var(--accent-text);
     font-weight:600;
-    cursor:pointer;
-    opacity:0.55;
-    transition: background 0.2s, opacity 0.2s;
+    transition:background .2s, color .2s;
   }
-  .submit.ready{
-    background:var(--accent);
-    color:#FFFFFF;
-    opacity:1;
-  }
-  .submit:active{ transform: scale(0.99); }
+  .submit.ready{background:var(--accent); color:#FFFFFF;}
+  .submit.saved{background:var(--ok); color:#FFFFFF;}
+  .submit:active{transform:scale(.99);}
 
-  .saved-flash{
-    text-align:center;
-    font-size:12px;
-    color:var(--ok);
-    margin-top:10px;
-    height:14px;
-    opacity:0;
-    transition:opacity 0.25s;
+  /* Historial */
+  .history{margin-top:36px;}
+  .history > header{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:12px;}
+  .count{font-size:15px; color:var(--sub);}
+  .month{padding:10px 12px 14px;}
+  .month-nav{display:flex; align-items:center; justify-content:space-between;}
+  .month-nav h3{font-size:17px; font-weight:600; margin:0;}
+  .month-nav h3::first-letter{text-transform:uppercase;}
+  .month-nav button{width:44px; height:44px; padding:0; color:var(--accent-text); display:grid; place-items:center;}
+  .month-nav button:disabled{color:var(--sub); opacity:.35; cursor:default;}
+  .days{display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin:0;}
+  .days span{padding:2px 0 4px; font-size:12px; color:var(--sub); text-align:center;}
+  .days button{
+    height:42px;
+    padding:0;
+    border-radius:9px;
+    font-size:15px;
+    font-variant-numeric:tabular-nums;
   }
-  .saved-flash.show{ opacity:1; }
+  .days button:disabled{color:var(--sub); opacity:.5; cursor:default;}
+  .days button.today{font-weight:700; box-shadow:inset 0 0 0 1.5px var(--sub);}
+  .days .n1{background:var(--n1); color:var(--n1-fg);}
+  .days .n2{background:var(--n2); color:var(--n2-fg);}
+  .days .n3{background:var(--n3); color:var(--n3-fg);}
+  .days button[aria-pressed="true"]{outline:2px solid var(--fg); outline-offset:1px;}
+  .legend{display:flex; justify-content:flex-end; align-items:center; gap:12px; margin:10px 4px 0; font-size:12px; color:var(--sub);}
+  .legend span{display:flex; align-items:center; gap:5px;}
+  .legend i{width:12px; height:12px; border-radius:3px;}
+  .legend .n1{background:var(--n1);} .legend .n2{background:var(--n2);} .legend .n3{background:var(--n3);}
 
-  .divider{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    margin:32px 0 18px;
-    color:var(--sub);
-  }
-  .divider .l{flex:1; height:1px; background:var(--line);}
-  .divider span{font-size:11px; letter-spacing:0.02em;}
-
-  .entries{
-    display:flex;
-    flex-direction:column;
-    gap:8px;
-    margin-bottom:24px;
-  }
-  .entry{
-    background:var(--card);
-    border:1px solid var(--line);
-    border-radius:12px;
-    padding:10px 12px;
-    font-size:12px;
-    display:flex;
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(4,auto);
     justify-content:space-between;
-    align-items:center;
     gap:8px;
+    margin:14px 4px 0;
+    padding-top:12px;
+    border-top:1px solid var(--line);
   }
-  .entry .meta{color:var(--sub);}
-  .entry .tags{
-    display:flex;
-    gap:5px;
-    flex-wrap:wrap;
-    justify-content:flex-end;
-  }
-  .entry .tag{
-    border:1px solid var(--line);
-    border-radius:6px;
-    padding:2px 6px;
-    font-size:10px;
-    color:var(--sub);
-  }
-  .entry .tag.on{
-    background:var(--accent);
-    border-color:var(--accent);
-    color:#FFFFFF;
-    opacity:1;
-  }
-  .entry button{
-    background:none;
-    border:none;
-    color:var(--sub);
-    font-family:inherit;
-    font-size:14px;
-    cursor:pointer;
-    padding:10px 12px;
-    margin:-10px -12px -10px -5px;
-  }
-  .empty{
-    text-align:center;
-    font-size:13px;
-    color:var(--sub);
-    padding:20px 0;
-  }
+  .stats div{display:flex; flex-direction:column-reverse;}
+  .stats dt{font-size:13px; color:var(--sub);}
+  .stats dd{margin:0; font-size:20px; font-weight:600; letter-spacing:-0.01em;}
 
-  .export{
-    width:100%;
-    padding:14px;
-    background:transparent;
-    color:var(--fg);
-    border:1px solid var(--line);
-    border-radius:12px;
-    font-family:inherit;
-    font-size:13px;
-    cursor:pointer;
-    margin-bottom:10px;
-  }
-  .export:active{ border-color:var(--accent); }
+  .list-head{display:flex; align-items:center; justify-content:space-between; min-height:44px; margin-top:12px;}
+  .list-head h3{font-size:17px; font-weight:600; margin:0;}
+  .link{min-height:44px; padding:0; font-size:15px; color:var(--accent-text);}
+  .list{list-style:none; margin:0; padding:0;}
+  .list > li{position:relative; display:flex; align-items:center; gap:8px; min-height:58px; padding:8px 4px 8px 16px;}
+  .list .what{flex:1; min-width:0; overflow-wrap:anywhere;}
+  .list .meta{font-size:14px; color:var(--sub);}
+  .list .pending{color:var(--danger);}
+  .list .top{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 8px;}
+  .tags{display:flex; gap:4px;}
+  .tag{padding:2px 8px; border-radius:7px; background:var(--control); font-size:13px;}
+  .tag.perfect{background:var(--tint); color:var(--accent-text); font-weight:600;}
+  .list button{width:44px; height:44px; flex:none; padding:0; color:var(--sub); display:grid; place-items:center;}
+  .empty{margin:0; padding:18px 16px; font-size:15px; color:var(--sub);}
 
-  .more, .wipe{
-    width:100%;
-    text-align:center;
-    background:none;
-    border:none;
-    color:var(--sub);
-    font-family:inherit;
-    font-size:12px;
-    padding:8px;
-    cursor:pointer;
+  .actions{margin-top:28px;}
+  .actions button{width:100%; color:var(--accent-text); justify-content:flex-start; text-align:left;}
+  .actions button:focus-visible{outline-offset:-2px;}
+  .actions .wipe{color:var(--danger);}
+
+  [hidden]{display:none !important;}
+
+  @media (max-width:350px){
+    .when input{padding:0 6px;}
+    .stats{grid-template-columns:1fr 1fr;}
   }
-  .more{ margin:-16px 0 0; }
+  @media (min-width:900px){
+    .sheet{
+      max-width:940px;
+      display:grid;
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+      column-gap:40px;
+      align-items:start;
+      padding-top:24px;
+    }
+    .sheet > header{grid-column:1 / -1;}
+    .history{margin-top:0;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *, *::before, *::after{animation:none !important; transition:none !important;}
+  }
 </style>
 </head>
 <body>
-<div class="sheet">
+<main class="sheet">
 
   <header>
     <h1>Poop Counter</h1>
-    <div class="count" id="count">0 registros</div>
+    <p class="last" id="last"></p>
   </header>
 
   <form id="form">
-    <div class="row2">
-      <div class="field">
-        <label for="fecha">Fecha</label>
-        <input type="date" id="fecha" required>
+    <div class="group">
+      <div class="row">
+        <span>Cuándo</span>
+        <span class="when">
+          <input type="date" id="fecha" aria-label="Fecha" required>
+          <input type="time" id="hora" aria-label="Hora" required>
+        </span>
       </div>
-      <div class="field">
-        <label for="hora">Hora</label>
-        <input type="time" id="hora" required>
-      </div>
-    </div>
 
-    <div class="row2">
-      <div class="field">
-        <label for="duracion">Duración (min)</label>
-        <input type="number" id="duracion" min="0" step="1" inputmode="numeric" placeholder="0">
+      <div class="row place">
+        <label for="sitio">Sitio</label>
+        <input type="text" id="sitio" list="sitioList" autocomplete="off" enterkeyhint="done" placeholder="Casa, trabajo…">
+        <datalist id="sitioList"></datalist>
       </div>
-      <div class="field">
+      <div class="chips" id="chips"></div>
+
+      <div class="row">
+        <label for="duracion">Duración <span class="sr-only">en minutos</span></label>
+        <span class="stepper">
+          <button type="button" data-step="-1" aria-label="Un minuto menos">−</button>
+          <input type="number" id="duracion" min="0" step="1" inputmode="numeric" placeholder="min">
+          <button type="button" data-step="1" aria-label="Un minuto más">+</button>
+        </span>
+      </div>
+
+      <div class="row">
         <label for="papel">Cuadros de papel</label>
-        <input type="number" id="papel" min="0" step="1" inputmode="numeric" placeholder="0">
+        <span class="stepper">
+          <button type="button" data-step="-1" aria-label="Un cuadro menos">−</button>
+          <input type="number" id="papel" min="0" step="1" inputmode="numeric" placeholder="0">
+          <button type="button" data-step="1" aria-label="Un cuadro más">+</button>
+        </span>
       </div>
-    </div>
-
-    <div class="field">
-      <label for="sitio">Sitio</label>
-      <input type="text" id="sitio" list="sitioList" autocomplete="off" placeholder="Casa, trabajo...">
-      <datalist id="sitioList"></datalist>
-    </div>
-
-    <div class="field toggle-field">
-      <label id="perfectLabel">¿Perfect?</label>
-      <div class="toggle" data-field="perfect" role="group" aria-labelledby="perfectLabel">
-        <button type="button" data-val="1" aria-pressed="false">Sí</button>
-        <button type="button" data-val="0" class="active" aria-pressed="true">No</button>
+      <div class="paper" id="paper" aria-hidden="true">
+        <svg class="roll" width="40" height="48" viewBox="0 0 40 48">
+          <path d="M2 9v32c0 3.6 8 6.5 18 6.5S38 44.6 38 41V9z" fill="var(--paper)"/>
+          <path d="M2 9v32c0 2.4 3.6 4.5 9 5.6V9z" fill="var(--paper-shade)"/>
+          <ellipse cx="20" cy="8" rx="18" ry="6.5" fill="var(--paper)" stroke="var(--perforation)" stroke-width=".6"/>
+          <ellipse cx="20" cy="8" rx="12" ry="4.2" fill="none" stroke="var(--paper-shade)"/>
+          <ellipse cx="20" cy="8" rx="6.5" ry="2.5" fill="var(--core)"/>
+          <ellipse cx="20" cy="8.5" rx="4.8" ry="1.6" fill="#5E4630"/>
+        </svg>
+        <div class="strip" id="strip"></div>
+        <p>Tira del papel para sacar cuadros</p>
       </div>
-    </div>
 
-    <div class="field toggle-field">
-      <label id="lactosaLabel">¿Por lactosa?</label>
-      <div class="toggle" data-field="lactosa" role="group" aria-labelledby="lactosaLabel">
-        <button type="button" data-val="1" aria-pressed="false">Sí</button>
-        <button type="button" data-val="0" class="active" aria-pressed="true">No</button>
-      </div>
-    </div>
-
-    <div class="field toggle-field">
-      <label id="masturbacionLabel">¿Te has masturbado?</label>
-      <div class="toggle" data-field="masturbacion" role="group" aria-labelledby="masturbacionLabel">
-        <button type="button" data-val="1" aria-pressed="false">Sí</button>
-        <button type="button" data-val="0" class="active" aria-pressed="true">No</button>
-      </div>
+      <label class="row switch">Perfect <input type="checkbox" role="switch" id="perfect"></label>
+      <label class="row switch">Por lactosa <input type="checkbox" role="switch" id="lactosa"></label>
+      <label class="row switch">Masturbación <input type="checkbox" role="switch" id="masturbacion"></label>
     </div>
 
     <button type="submit" class="submit" id="submitBtn">Guardar registro</button>
-    <div class="saved-flash" id="flash" aria-hidden="true">Guardado</div>
+    <div class="sr-only" role="status" id="status"></div>
   </form>
 
-  <div class="divider"><div class="l"></div><span>ÚLTIMOS REGISTROS</span><div class="l"></div></div>
+  <section class="history" aria-labelledby="historyTitle">
+    <header>
+      <h2 id="historyTitle">Historial</h2>
+      <span class="count" id="count"></span>
+    </header>
 
-  <div class="entries" id="entries"></div>
-  <button class="more" id="moreBtn" hidden></button>
+    <div class="group month">
+      <div class="month-nav">
+        <button type="button" id="prevMonth" aria-label="Mes anterior"><svg width="11" height="18" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 2 9l7 7"/></svg></button>
+        <h3 id="monthTitle" aria-live="polite"></h3>
+        <button type="button" id="nextMonth" aria-label="Mes siguiente"><svg width="11" height="18" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 7 7-7 7"/></svg></button>
+      </div>
+      <div class="days" id="days"></div>
+      <div class="legend"><span><i class="n1"></i>1 vez</span><span><i class="n2"></i>2</span><span><i class="n3"></i>3 o más</span></div>
+      <dl class="stats" id="stats"></dl>
+    </div>
 
-  <div class="divider"><div class="l"></div><span>DATOS</span><div class="l"></div></div>
+    <div class="list-head">
+      <h3 id="listTitle">Últimos registros</h3>
+      <button type="button" class="link" id="clearDay" hidden>Ver los últimos</button>
+    </div>
+    <div class="group" id="entries"></div>
+    <button type="button" class="link" id="moreBtn" hidden></button>
 
-  <button class="export" id="exportBtn">Descargar Excel (.xlsx)</button>
-  <button class="wipe" id="wipeBtn">Borrar todos los registros</button>
+    <div class="group actions">
+      <button type="button" class="row" id="exportBtn">Descargar Excel</button>
+      <button type="button" class="row wipe" id="wipeBtn">Borrar todos los registros</button>
+    </div>
+  </section>
 
-</div>
+</main>
 
 <script>
 const STORE_KEY = 'bitacora_entries_v1';
@@ -358,7 +483,14 @@ const PENDING_KEY = 'bitacora_pendientes_v1'; // ids que no llegaron a la hoja d
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwtGoFmCs_ItXVMwD99lgtulMZd5T6PRHSivKoqJWucTdXtzA-BrKCZJx61cVWA4Mqbhw/exec';
 
 const MAX_VISIBLES = 8;
+const MAX_SITIOS = 6;
 const HORA_CADUCA_MS = 30 * 60 * 1000;
+const FLAGS = ['perfect', 'lactosa', 'masturbacion'];
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+
+/* ---------- Datos guardados en el dispositivo ---------- */
 
 function loadList(key){
   try{
@@ -385,76 +517,75 @@ function setPending(id, pending){
   if(pending) ids.push(id);
   try{ localStorage.setItem(PENDING_KEY, JSON.stringify(ids)); }catch(e){}
 }
+
+/* ---------- Utilidades de texto y fecha ---------- */
+
 function escapeHtml(text){
   return String(text ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 function localDate(d){
-  const pad = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 }
+function parseDate(fecha, hora = '12:00'){
+  return new Date(`${fecha}T${hora}:00`);
+}
+function plural(n, one, many){
+  return `${n} ${n === 1 ? one : many}`;
+}
+function dayName(fecha){
+  const now = new Date();
+  if(fecha === localDate(now)) return 'Hoy';
+  if(fecha === localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Ayer';
+  const d = parseDate(fecha);
+  const opts = { weekday:'short', day:'numeric', month:'short' };
+  if(d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
+  const text = d.toLocaleDateString('es-ES', opts);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+function timeAgo(date){
+  const min = Math.floor((Date.now() - date) / 60000);
+  if(min < 1) return 'ahora mismo';
+  if(min < 60) return `hace ${min} min`;
+  if(min < 48 * 60) return `hace ${Math.floor(min / 60)} h`;
+  return `hace ${Math.floor(min / 1440)} días`;
+}
+
+/* ---------- Formulario ---------- */
 
 let entries = loadEntries();
 
-const form = document.getElementById('form');
-const fechaInput = document.getElementById('fecha');
-const horaInput = document.getElementById('hora');
-const countEl = document.getElementById('count');
-const entriesEl = document.getElementById('entries');
-const flash = document.getElementById('flash');
-const moreBtn = document.getElementById('moreBtn');
-let mostrarTodos = false;
+const form = $('form');
+const fechaInput = $('fecha');
+const horaInput = $('hora');
+const sitioInput = $('sitio');
+const duracionInput = $('duracion');
+const papelInput = $('papel');
+const submitBtn = $('submitBtn');
 
-const toggles = {};
-function setToggle(t, val){
-  toggles[t.dataset.field] = val;
-  t.querySelectorAll('button').forEach(b => {
-    const on = Number(b.dataset.val) === val;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-pressed', on);
+const numberOrNull = input => input.value ? parseInt(input.value, 10) : null;
+
+function updateForm(){
+  const complete = [fechaInput, horaInput, sitioInput, duracionInput, papelInput]
+    .every(el => el.value.trim() !== '');
+  submitBtn.classList.toggle('ready', complete);
+  renderPaper(numberOrNull(papelInput) || 0);
+  const sitio = sitioInput.value.trim();
+  $('chips').querySelectorAll('button').forEach(b => {
+    b.setAttribute('aria-pressed', b.textContent === sitio);
   });
 }
-document.querySelectorAll('.toggle').forEach(t => {
-  setToggle(t, 0);
-  t.querySelectorAll('button').forEach(btn => {
-    btn.addEventListener('click', () => setToggle(t, Number(btn.dataset.val)));
-  });
-});
+form.addEventListener('input', updateForm);
+form.addEventListener('change', updateForm);
 
-const sitioList = document.getElementById('sitioList');
-const submitBtn = document.getElementById('submitBtn');
-const duracionInput = document.getElementById('duracion');
-const papelInput = document.getElementById('papel');
-const sitioInput = document.getElementById('sitio');
-
-function checkComplete(){
-  const complete = fechaInput.value.trim() &&
-                    horaInput.value.trim() &&
-                    duracionInput.value.trim() !== '' &&
-                    papelInput.value.trim() !== '' &&
-                    sitioInput.value.trim() !== '';
-  submitBtn.classList.toggle('ready', !!complete);
-}
-[fechaInput, horaInput, duracionInput, papelInput, sitioInput].forEach(el => {
-  el.addEventListener('input', checkComplete);
-  el.addEventListener('change', checkComplete);
-});
-
-function updateSitioSuggestions(){
-  const counts = {};
-  entries.forEach(e => {
-    const s = (e.sitio || '').trim();
-    if(!s) return;
-    counts[s] = (counts[s] || 0) + 1;
-  });
-  const sorted = Object.keys(counts).sort((a,b) => counts[b] - counts[a]);
-  sitioList.innerHTML = sorted.map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
+function setValue(input, value){
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles:true }));
 }
 
 let horaPuesta = 0;       // cuándo se rellenó la hora automáticamente
 let horaManual = false;   // el usuario ha cambiado la fecha o la hora
 function setNow(){
   const now = new Date();
-  const pad = n => String(n).padStart(2, '0');
   fechaInput.value = localDate(now);
   horaInput.value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   horaPuesta = now.getTime();
@@ -467,60 +598,215 @@ setNow();
 // la hora se pone al día salvo que haya un registro a medias.
 function refreshStaleTime(){
   const aMedias = horaManual || duracionInput.value || papelInput.value ||
-                  Object.values(toggles).some(Boolean);
+                  FLAGS.some(f => $(f).checked);
   if(!aMedias && Date.now() - horaPuesta > HORA_CADUCA_MS) setNow();
 }
 
-function render(){
-  countEl.textContent = entries.length === 1 ? '1 registro' : `${entries.length} registros`;
-
-  if(entries.length === 0){
-    entriesEl.innerHTML = '<div class="empty">Aún no hay registros</div>';
-    moreBtn.hidden = true;
-    return;
-  }
-
-  moreBtn.hidden = entries.length <= MAX_VISIBLES;
-  moreBtn.textContent = mostrarTodos ? 'Ver menos' : `Ver los ${entries.length} registros`;
-  const pending = loadList(PENDING_KEY);
-
-  const sorted = [...entries].sort((a,b) => (b.fecha+b.hora).localeCompare(a.fecha+a.hora));
-  entriesEl.innerHTML = (mostrarTodos ? sorted : sorted.slice(0, MAX_VISIBLES)).map(e => {
-    const [y,m,d] = e.fecha.split('-');
-    const meta = [`${d}/${m} ${e.hora}`];
-    if(e.sitio) meta.push(e.sitio);
-    if(e.duracion != null) meta.push(`${e.duracion}min`);
-    if(pending.includes(e.id)) meta.push('sin enviar');
-    const tags = [];
-    if(e.perfect) tags.push('<span class="tag on">perfect</span>');
-    if(e.lactosa) tags.push('<span class="tag on">lactosa</span>');
-    if(e.masturbacion) tags.push('<span class="tag on">+</span>');
-    if(!tags.length) tags.push('<span class="tag">—</span>');
-    return `<div class="entry">
-      <div class="meta">${escapeHtml(meta.join(' · '))}</div>
-      <div class="tags">${tags.join('')}<button onclick="removeEntry('${e.id}')" aria-label="Eliminar">✕</button></div>
-    </div>`;
-  }).join('');
+function renderSitios(){
+  const counts = new Map();
+  entries.forEach(e => {
+    const s = (e.sitio || '').trim();
+    if(s) counts.set(s, (counts.get(s) || 0) + 1);
+  });
+  const sorted = [...counts.keys()].sort((a,b) => counts.get(b) - counts.get(a));
+  $('sitioList').innerHTML = sorted.map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
+  $('chips').innerHTML = sorted.slice(0, MAX_SITIOS)
+    .map(s => `<button type="button">${escapeHtml(s)}</button>`).join('');
 }
-
-moreBtn.addEventListener('click', () => {
-  mostrarTodos = !mostrarTodos;
-  render();
+$('chips').addEventListener('click', ev => {
+  const btn = ev.target.closest('button');
+  if(!btn) return;
+  setValue(sitioInput, sitioInput.value.trim() === btn.textContent ? '' : btn.textContent);
 });
 
-function refresh(){
-  render();
-  updateSitioSuggestions();
+// Botones − y +: un toque cambia de uno en uno; si se mantienen, siguen solos.
+document.querySelectorAll('.stepper').forEach(stepper => {
+  const input = stepper.querySelector('input');
+  stepper.querySelectorAll('button').forEach(btn => {
+    const step = () => setValue(input, Math.max(0, (numberOrNull(input) || 0) + Number(btn.dataset.step)));
+    let timer, held = false;
+    const repeat = () => { held = true; step(); timer = setTimeout(repeat, 90); };
+    btn.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); timer = setTimeout(repeat, 450); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => btn.addEventListener(t, () => clearTimeout(timer)));
+    btn.addEventListener('contextmenu', ev => ev.preventDefault());
+    btn.addEventListener('click', () => { if(!held) step(); held = false; });
+  });
+});
+
+/* ---------- Rollo de papel ---------- */
+
+const paper = $('paper');
+const strip = $('strip');
+const MAX_DIBUJADOS = 60;
+
+function renderPaper(n){
+  const total = Math.min(n, MAX_DIBUJADOS);
+  while(strip.children.length > total) strip.lastChild.remove();
+  while(strip.children.length < total) strip.append(document.createElement('i'));
+  paper.classList.toggle('out', n > 0);
+}
+// Cuadros que corresponden a una posición horizontal sobre el rollo.
+function squaresAt(clientX){
+  const box = strip.getBoundingClientRect();
+  const size = parseFloat(getComputedStyle(paper).getPropertyValue('--sq'));
+  const n = Math.ceil((clientX - box.left) / size);
+  return Math.min(Math.max(n, 0), Math.floor(box.width / size));
+}
+let pull = null;
+paper.addEventListener('pointerdown', ev => {
+  pull = { x: ev.clientX, moving: false };
+});
+paper.addEventListener('pointermove', ev => {
+  if(!pull) return;
+  if(!pull.moving && Math.abs(ev.clientX - pull.x) > 6){
+    pull.moving = true;
+    paper.setPointerCapture(ev.pointerId);
+  }
+  if(pull.moving) setValue(papelInput, squaresAt(ev.clientX));
+});
+paper.addEventListener('pointerup', ev => {
+  if(pull && !pull.moving) setValue(papelInput, squaresAt(ev.clientX));
+  pull = null;
+});
+paper.addEventListener('pointercancel', () => { pull = null; });
+
+/* ---------- Historial ---------- */
+
+let mostrarTodos = false;
+let diaElegido = null;                    // 'AAAA-MM-DD' o null
+let mesVisible = localDate(new Date()).slice(0, 7);
+
+function moveMonth(delta){
+  const [y, m] = mesVisible.split('-').map(Number);
+  mesVisible = localDate(new Date(y, m - 1 + delta, 1)).slice(0, 7);
+  diaElegido = null;
+  renderHistory();
+}
+$('prevMonth').addEventListener('click', () => moveMonth(-1));
+$('nextMonth').addEventListener('click', () => moveMonth(1));
+
+function average(list, key){
+  const values = list.map(e => e[key]).filter(v => v != null);
+  if(!values.length) return null;
+  return values.reduce((a,b) => a + b, 0) / values.length;
 }
 
+function renderMonth(){
+  const [y, m] = mesVisible.split('-').map(Number);
+  const hoy = localDate(new Date());
+  const meses = entries.map(e => e.fecha.slice(0, 7)).concat(hoy.slice(0, 7)).sort();
+  $('prevMonth').disabled = mesVisible <= meses[0];
+  $('nextMonth').disabled = mesVisible >= meses[meses.length - 1];
+  $('monthTitle').textContent = new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month:'long', year:'numeric' });
+
+  const delMes = entries.filter(e => e.fecha.startsWith(mesVisible));
+  const porDia = {};
+  delMes.forEach(e => { porDia[e.fecha] = (porDia[e.fecha] || 0) + 1; });
+
+  const cells = ['L','M','X','J','V','S','D'].map(d => `<span aria-hidden="true">${d}</span>`);
+  const hueco = (new Date(y, m - 1, 1).getDay() + 6) % 7; // la semana empieza en lunes
+  const diasDelMes = new Date(y, m, 0).getDate();
+  for(let d = 1; d <= diasDelMes; d++){
+    const fecha = `${mesVisible}-${pad(d)}`;
+    const n = porDia[fecha] || 0;
+    const cls = [n ? `n${Math.min(n, 3)}` : '', fecha === hoy ? 'today' : ''].join(' ').trim();
+    const nombre = parseDate(fecha).toLocaleDateString('es-ES', { day:'numeric', month:'long' });
+    const texto = `${nombre}, ${n ? plural(n, 'vez', 'veces') : 'sin registros'}`;
+    cells.push(`<button type="button" data-fecha="${fecha}" class="${cls}" title="${texto}" aria-label="${texto}"
+      aria-pressed="${fecha === diaElegido}"${d === 1 ? ` style="grid-column-start:${hueco + 1}"` : ''}${fecha > hoy && !n ? ' disabled' : ''}>${d}</button>`);
+  }
+  $('days').innerHTML = cells.join('');
+
+  const num = (v, unidad) => v == null ? '–' : v.toLocaleString('es-ES', { maximumFractionDigits:1 }) + unidad;
+  const perfectos = delMes.filter(e => e.perfect).length;
+  const stats = [
+    ['Veces', String(delMes.length)],
+    ['Duración media', num(average(delMes, 'duracion'), ' min')],
+    ['Papel medio', num(average(delMes, 'papel'), '')],
+    ['Perfect', delMes.length ? Math.round(perfectos / delMes.length * 100) + ' %' : '–']
+  ];
+  $('stats').innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+}
+$('days').addEventListener('click', ev => {
+  const btn = ev.target.closest('button');
+  if(!btn) return;
+  const fecha = btn.dataset.fecha;
+  diaElegido = diaElegido === fecha ? null : fecha;
+  renderHistory();
+  $('days').querySelector(`[data-fecha="${fecha}"]`).focus({ preventScroll:true });
+});
+
+function renderList(){
+  const sorted = [...entries].sort((a,b) => (b.fecha+b.hora).localeCompare(a.fecha+a.hora));
+  const visibles = diaElegido ? sorted.filter(e => e.fecha === diaElegido)
+                 : mostrarTodos ? sorted : sorted.slice(0, MAX_VISIBLES);
+  const pending = loadList(PENDING_KEY);
+
+  $('listTitle').textContent = diaElegido ? dayName(diaElegido)
+                             : mostrarTodos ? 'Todos los registros' : 'Últimos registros';
+  $('clearDay').hidden = !diaElegido;
+  $('moreBtn').hidden = !!diaElegido || entries.length <= MAX_VISIBLES;
+  $('moreBtn').textContent = mostrarTodos ? 'Ver menos' : `Ver los ${entries.length} registros`;
+
+  if(!visibles.length){
+    $('entries').innerHTML = `<p class="empty">${diaElegido ? 'Sin registros este día.' : 'Cuando guardes el primero, aparecerá aquí.'}</p>`;
+    return;
+  }
+  $('entries').innerHTML = '<ul class="list">' + visibles.map(e => {
+    const meta = [];
+    if(e.sitio) meta.push(e.sitio);
+    if(e.duracion != null) meta.push(`${e.duracion} min`);
+    if(e.papel != null) meta.push(plural(e.papel, 'cuadro', 'cuadros'));
+    const tags = [];
+    if(e.perfect) tags.push('<span class="tag perfect">Perfect</span>');
+    if(e.lactosa) tags.push('<span class="tag">Lactosa</span>');
+    if(e.masturbacion) tags.push('<span class="tag">+</span>');
+    const cuando = `${dayName(e.fecha)}, ${e.hora}`;
+    return `<li>
+      <div class="what">
+        <div class="top"><span>${escapeHtml(cuando)}</span><span class="tags">${tags.join('')}</span></div>
+        <div class="meta">${escapeHtml(meta.join(', '))}</div>
+        ${pending.includes(e.id) ? '<div class="meta pending">Sin enviar a la hoja</div>' : ''}
+      </div>
+      <button type="button" data-id="${escapeHtml(e.id)}" aria-label="Eliminar ${escapeHtml(cuando)}"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m1 1 10 10M11 1 1 11"/></svg></button>
+    </li>`;
+  }).join('') + '</ul>';
+}
+
+function renderHistory(){
+  $('count').textContent = plural(entries.length, 'registro', 'registros');
+  const pasados = entries.map(e => parseDate(e.fecha, e.hora).getTime()).filter(t => t <= Date.now());
+  $('last').textContent = pasados.length ? `Última vez ${timeAgo(Math.max(...pasados))}` : 'Todavía no hay registros';
+  renderMonth();
+  renderList();
+}
+function refresh(){
+  renderHistory();
+  renderSitios();
+  updateForm();
+}
+
+$('moreBtn').addEventListener('click', () => {
+  mostrarTodos = !mostrarTodos;
+  renderList();
+});
+$('clearDay').addEventListener('click', () => {
+  diaElegido = null;
+  renderHistory();
+});
+
 // Antes de modificar la lista se relee del dispositivo, por si otra pestaña la ha cambiado.
-window.removeEntry = function(id){
-  if(!confirm('¿Eliminar este registro?')) return;
+$('entries').addEventListener('click', ev => {
+  const btn = ev.target.closest('button');
+  if(!btn || !confirm('¿Eliminar este registro?')) return;
+  const id = btn.dataset.id;
   entries = loadEntries().filter(e => e.id !== id);
   saveEntries(entries);
   setPending(id, false);
   refresh();
-};
+});
+
+/* ---------- Envío a la hoja de cálculo ---------- */
 
 const sending = new Set();
 function sendToSheet(entry){
@@ -536,7 +822,7 @@ function sendToSheet(entry){
     // Si falla la red, el registro queda apuntado y se reintenta más tarde.
     sending.delete(entry.id);
     setPending(entry.id, failed && entries.some(e => e.id === entry.id));
-    render();
+    renderList();
   });
 }
 function retryPending(){
@@ -545,37 +831,50 @@ function retryPending(){
   entries.filter(e => pending.includes(e.id)).forEach(sendToSheet);
 }
 
+/* ---------- Guardar, exportar y borrar ---------- */
+
+let savedTimer;
+function showSaved(){
+  submitBtn.classList.add('saved');
+  submitBtn.textContent = 'Guardado';
+  $('status').textContent = 'Registro guardado';
+  clearTimeout(savedTimer);
+  savedTimer = setTimeout(() => {
+    submitBtn.classList.remove('saved');
+    submitBtn.textContent = 'Guardar registro';
+    $('status').textContent = '';
+  }, 1400);
+}
+
 form.addEventListener('submit', (ev) => {
   ev.preventDefault();
   const entry = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
     fecha: fechaInput.value,
     hora: horaInput.value,
-    duracion: document.getElementById('duracion').value ? parseInt(document.getElementById('duracion').value, 10) : null,
-    papel: document.getElementById('papel').value ? parseInt(document.getElementById('papel').value, 10) : null,
+    duracion: numberOrNull(duracionInput),
+    papel: numberOrNull(papelInput),
     sitio: sitioInput.value.trim(),
-    perfect: toggles.perfect,
-    lactosa: toggles.lactosa,
-    masturbacion: toggles.masturbacion
+    perfect: Number($('perfect').checked),
+    lactosa: Number($('lactosa').checked),
+    masturbacion: Number($('masturbacion').checked)
   };
   entries = [...loadEntries(), entry];
   const saved = saveEntries(entries);
   sendToSheet(entry);
 
-  // reset toggles to "No", reset time to now, keep sitio selection
-  document.querySelectorAll('.toggle').forEach(t => setToggle(t, 0));
-  document.getElementById('duracion').value = '';
-  document.getElementById('papel').value = '';
+  // Se vacía todo menos el sitio, que suele repetirse
+  FLAGS.forEach(f => { $(f).checked = false; });
+  duracionInput.value = '';
+  papelInput.value = '';
   setNow();
+  mesVisible = entry.fecha.slice(0, 7);
+  diaElegido = null;
   refresh();
-  checkComplete();
-
-  if(!saved) return;
-  flash.classList.add('show');
-  setTimeout(() => flash.classList.remove('show'), 1200);
+  if(saved) showSaved();
 });
 
-document.getElementById('exportBtn').addEventListener('click', () => {
+$('exportBtn').addEventListener('click', () => {
   if(entries.length === 0){
     alert('No hay registros que exportar todavía.');
     return;
@@ -598,22 +897,24 @@ document.getElementById('exportBtn').addEventListener('click', () => {
     ws['!cols'] = [{wch:11},{wch:7},{wch:14},{wch:12},{wch:16},{wch:9},{wch:9},{wch:13}];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Registros');
-    const today = localDate(new Date());
-    XLSX.writeFile(wb, `bitacora_${today}.xlsx`);
+    XLSX.writeFile(wb, `bitacora_${localDate(new Date())}.xlsx`);
   }catch(e){
     alert('No se pudo generar el archivo Excel. Comprueba la conexión y vuelve a abrir la app.');
   }
 });
 
-document.getElementById('wipeBtn').addEventListener('click', () => {
+$('wipeBtn').addEventListener('click', () => {
   if(entries.length === 0) return;
   if(confirm('¿Seguro que quieres borrar todos los registros? Esto no se puede deshacer.')){
     entries = [];
     saveEntries(entries);
     try{ localStorage.removeItem(PENDING_KEY); }catch(e){}
+    diaElegido = null;
     refresh();
   }
 });
+
+/* ---------- Mantener la app al día ---------- */
 
 window.addEventListener('storage', () => {
   entries = loadEntries();
@@ -623,11 +924,11 @@ window.addEventListener('online', retryPending);
 document.addEventListener('visibilitychange', () => {
   if(document.hidden) return;
   refreshStaleTime();
+  renderHistory();
   retryPending();
 });
 
 refresh();
-checkComplete();
 retryPending();
 </script>
 </body>
