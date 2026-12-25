@@ -127,9 +127,30 @@
     color:#FFFFFF;
     transition:background-color .25s, box-shadow .25s;
   }
+  .hero-main{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:8px;}
+  /* Empezar y parar el cronómetro */
+  .crono{
+    flex:none;
+    display:flex; align-items:center; gap:8px;
+    height:48px;
+    padding:0 18px 0 15px;
+    border-radius:24px;
+    background:#FFFFFF;
+    color:var(--hero);
+    font-weight:700;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .crono:active{transform:scale(.97);}
+  .crono:focus-visible{outline-color:#FFFFFF;}
+  .crono svg{width:20px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round;}
+  .crono .parar, .crono.on .empezar{display:none;}
+  .crono.on .parar{display:block; fill:currentColor; stroke:none;}
   h1{font-size:17px; line-height:22px; font-weight:600; margin:0;}
   .big{
-    margin:8px 0 0;
+    margin:0;
+    min-width:0;
+    white-space:nowrap;
     font-size:52px;
     line-height:56px;
     font-weight:800;
@@ -258,23 +279,10 @@
     -webkit-user-select:none;
     -webkit-touch-callout:none;
   }
-  .stepper button::after, [id$="timerStart"]::after{content:''; position:absolute; inset:-4px -3px;}
+  .stepper button::after{content:''; position:absolute; inset:-4px -3px;}
   .stepper button:active{background:var(--tint);}
 
-  /* Cronómetro */
-  .duration{display:flex; align-items:center; gap:12px;}
-  .duration > button{
-    position:relative;
-    height:38px;
-    padding:0;
-    border-radius:19px;
-    user-select:none;
-    -webkit-user-select:none;
-  }
-  [id$="timerStart"]{width:38px; display:grid; place-items:center; background:var(--control); color:var(--accent-text);}
-  [id$="timerStart"]:active{background:var(--tint);}
-  [id$="timerStop"]{padding:0 18px; background:var(--accent); color:#FFFFFF; font-size:15px; font-weight:600;}
-  [id$="timerClock"]{font-size:20px; font-weight:600; font-variant-numeric:tabular-nums;}
+  .counting{line-height:38px; color:var(--sub);}
 
   /* El rollo: se tira del papel para marcar cuántos cuadros */
   .paper{
@@ -538,6 +546,17 @@
   }
   .tabs button:focus-visible{outline-offset:-3px;}
   .tabs [aria-current]{background:var(--accent); color:#FFFFFF;}
+  /* Punto: hay un cronómetro en marcha en esa pestaña */
+  .tabs button{position:relative;}
+  .tabs .timing:not([aria-current]) svg{color:var(--accent-text);}
+  .tabs .timing:not([aria-current])::after{
+    content:'';
+    position:absolute; top:7px; left:calc(50% + 11px);
+    width:9px; height:9px;
+    border-radius:50%;
+    background:var(--danger);
+    box-shadow:0 0 0 2px var(--card);
+  }
   .tabs [aria-current]:focus-visible{outline-color:#FFFFFF;}
   /* En el móvil solo se lee el nombre de la pestaña abierta */
   @media (max-width:899px){
@@ -598,7 +617,8 @@
 
   @media (max-width:350px){
     .when input{padding:0 6px;}
-    .duration{gap:6px;}
+    .big{font-size:42px;}
+    .big.long{font-size:32px;}
     .stats{grid-template-columns:1fr 1fr;}
   }
   @media (min-width:900px){
@@ -616,6 +636,9 @@
     }
     .tabs button{flex:none; padding:0 18px; color:#FFFFFF;}
     .tabs button:focus-visible{outline-color:#FFFFFF; outline-offset:2px;}
+    .tabs .timing:not([aria-current]) svg{color:inherit;}
+    .tabs .timing:not([aria-current])::after{left:36px; background:#FFFFFF; box-shadow:none;}
+    .hero-main{justify-content:flex-start; gap:28px;}
     .tabs [aria-current]{background:#FFFFFF; color:var(--hero);}
     .data{width:calc(50% - 20px); margin-left:auto;}
     .pane .submit{position:static; box-shadow:none;}
@@ -639,7 +662,14 @@
 
   <header class="hero">
     <h1>Tracker</h1>
-    <p class="big" id="dato"></p>
+    <div class="hero-main">
+      <p class="big" id="dato"></p>
+      <button type="button" class="crono" id="cronoBtn">
+        <svg class="empezar" viewBox="0 0 20 22" aria-hidden="true"><circle cx="10" cy="13" r="7.5"/><path d="M10 13V9M7.5 1.5h5M10 1.5v4"/></svg>
+        <svg class="parar" viewBox="0 0 20 22" aria-hidden="true"><rect x="3" y="4" width="14" height="14" rx="3"/></svg>
+        <span id="cronoTexto"></span><span class="sr-only"> cronómetro</span>
+      </button>
+    </div>
     <p class="last" id="last"></p>
   </header>
 
@@ -670,9 +700,7 @@
         <div class="row">
           <label for="duracion">Duración <span class="sr-only">en minutos</span></label>
           <span class="duration">
-            <button type="button" id="timerStart" aria-label="Empezar cronómetro" title="Empezar cronómetro"><svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10" cy="13" r="7.5"/><path d="M10 13V8.8M7.6 1.5h4.8M10 1.5v4M16.2 5.4l1.2 1.2"/></svg></button>
-            <span id="timerClock" role="timer" hidden></span>
-            <button type="button" id="timerStop" hidden>Parar</button>
+            <span class="counting" id="contando" hidden>Contando…</span>
             <span class="stepper" id="duracionStepper">
               <button type="button" data-step="-1" aria-label="Un minuto menos">−</button>
               <input type="number" id="duracion" min="0" step="1" inputmode="numeric" placeholder="min">
@@ -685,7 +713,7 @@
           <label for="papel">Cuadros de papel</label>
           <span class="stepper">
             <button type="button" data-step="-1" aria-label="Un cuadro menos">−</button>
-            <input type="number" id="papel" min="0" step="1" inputmode="numeric" placeholder="0">
+            <input type="number" id="papel" min="0" step="1" inputmode="numeric" placeholder="–">
             <button type="button" data-step="1" aria-label="Un cuadro más">+</button>
           </span>
         </div>
@@ -774,9 +802,7 @@
         <div class="row">
           <label for="ducha-duracion">Duración <span class="sr-only">en minutos</span></label>
           <span class="duration">
-            <button type="button" id="ducha-timerStart" aria-label="Empezar cronómetro" title="Empezar cronómetro"><svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10" cy="13" r="7.5"/><path d="M10 13V8.8M7.6 1.5h4.8M10 1.5v4M16.2 5.4l1.2 1.2"/></svg></button>
-            <span id="ducha-timerClock" role="timer" hidden></span>
-            <button type="button" id="ducha-timerStop" hidden>Parar</button>
+            <span class="counting" id="ducha-contando" hidden>Contando…</span>
             <span class="stepper" id="ducha-duracionStepper">
               <button type="button" data-step="-1" aria-label="Un minuto menos">−</button>
               <input type="number" id="ducha-duracion" min="0" step="1" inputmode="numeric" placeholder="min">
@@ -877,6 +903,8 @@ const CUIDADOS_KEY = 'bitacora_cuidados_v1';
 const PENDING_KEY = 'bitacora_pendientes_v1'; // ids que no llegaron a la hoja de cálculo
 const TIMER_KEY = 'bitacora_crono_v1';        // cuándo empezó el cronómetro en marcha
 const TIMER_DUCHA_KEY = 'bitacora_crono_ducha_v1';
+const BORRADOR_KEY = 'bitacora_borrador_v1';  // registro a medias, por si el móvil cierra la app
+const BORRADOR_DUCHA_KEY = 'bitacora_borrador_ducha_v1';
 const CLAVE_KEY = 'bitacora_clave_v1';        // clave de la hoja; solo vive en este dispositivo
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwtGoFmCs_ItXVMwD99lgtulMZd5T6PRHSivKoqJWucTdXtzA-BrKCZJx61cVWA4Mqbhw/exec';
 
@@ -884,6 +912,9 @@ const MAX_VISIBLES = 8;
 const MAX_SITIOS = 6;
 const HORA_CADUCA_MS = 30 * 60 * 1000;
 const CRONO_MAX_MS = 3 * 60 * 60 * 1000;      // más que esto es un cronómetro olvidado
+const BORRADOR_MAX_MS = CRONO_MAX_MS;
+const DIAS_SITIOS = 7;                        // los sitios se ordenan por su uso reciente
+const MIN_HABITUAL = 3;                       // registros para proponer un valor habitual
 const DESHACER_MS = 6000;
 const VERSION_SCRIPT = 3;                     // versión de apps-script.gs que necesita esta app
 const CUIDADOS = { afeitado:'Afeitado', unas:'Uñas', peluqueria:'Peluquería' };
@@ -1006,11 +1037,16 @@ function setValue(input, value){
   input.dispatchEvent(new Event('input', { bubbles:true }));
 }
 
-// Botones − y +: un toque cambia de uno en uno; si se mantienen, siguen solos.
+// Botones − y +: con el campo vacío, el primer toque pone el valor habitual.
+// Después cambian de uno en uno y, si se mantienen, siguen solos.
 document.querySelectorAll('.stepper').forEach(stepper => {
   const input = stepper.querySelector('input');
   stepper.querySelectorAll('button').forEach(btn => {
-    const step = () => setValue(input, Math.max(0, (numberOrNull(input) || 0) + Number(btn.dataset.step)));
+    const step = () => {
+      const n = numberOrNull(input);
+      setValue(input, n === null && input.dataset.habitual ? input.dataset.habitual
+                    : Math.max(0, (n || 0) + Number(btn.dataset.step)));
+    };
     let timer, held = false;
     const repeat = () => { held = true; step(); timer = setTimeout(repeat, 90); };
     btn.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); timer = setTimeout(repeat, 450); });
@@ -1024,7 +1060,7 @@ document.querySelectorAll('.stepper').forEach(stepper => {
 
 // Se guarda la hora de inicio, no los segundos: así sigue contando
 // aunque el móvil cierre la app o se bloquee la pantalla.
-function createTimer({ q, key, onStart, onRestore, onStop }){
+function createTimer({ q, key, onStart, onRestore, onStop, onTick }){
   let start = 0;
   let tick;
 
@@ -1038,19 +1074,15 @@ function createTimer({ q, key, onStart, onRestore, onStop }){
   }
   function render(){
     const running = !!start;
-    q('timerStart').hidden = running;
     q('duracionStepper').hidden = running;
-    q('timerClock').hidden = !running;
-    q('timerStop').hidden = !running;
+    q('contando').hidden = !running;
     clearInterval(tick);
-    if(running){
-      showElapsed();
-      tick = setInterval(showElapsed, 1000);
-    }
+    if(running) tick = setInterval(onTick, 1000);
+    onTick();
   }
-  function showElapsed(){
+  function clock(){
     const sec = Math.floor((Date.now() - start) / 1000);
-    q('timerClock').textContent = `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
+    return `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
   }
   function stop(){
     if(!start) return;
@@ -1069,21 +1101,17 @@ function createTimer({ q, key, onStart, onRestore, onStop }){
     render();
   }
 
-  q('timerStart').addEventListener('click', () => {
+  function begin(){
     set(Date.now());
     onStart();
-    q('timerStop').focus({ preventScroll:true });
-  });
-  q('timerStop').addEventListener('click', () => {
-    stop();
-    q('timerStart').focus({ preventScroll:true });
-  });
-  return { stop, sync, get running(){ return !!start; } };
+  }
+  const inicio = () => { const d = new Date(start); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  return { begin, stop, sync, clock, inicio, get running(){ return !!start; } };
 }
 
 /* ---------- Formulario con hora, sitio y duración (váter y ducha) ---------- */
 
-function createForm({ q, tipo, timerKey, numeros, interruptores, opcionales = [], nombre, onUpdate = () => {}, onSaved }){
+function createForm({ q, tipo, timerKey, borradorKey, numeros, interruptores, opcionales = [], parecidos = () => true, nombre, onUpdate = () => {}, onSaved }){
   const store = stores[tipo];
   const form = q('form');
   const fecha = q('fecha'), hora = q('hora'), sitio = q('sitio'), duracion = q('duracion');
@@ -1105,8 +1133,43 @@ function createForm({ q, tipo, timerKey, numeros, interruptores, opcionales = []
       update();
     },
     onRestore: setNow,
-    onStop: min => setValue(duracion, min)
+    onStop: min => setValue(duracion, min),
+    onTick: () => renderCabecera()
   });
+
+  function aMedias(){
+    return timer.running || horaManual || [...numeros, ...opcionales].some(n => q(n).value) ||
+           interruptores.some(i => q(i).checked);
+  }
+  function leer(){
+    const datos = { fecha: fecha.value, hora: hora.value, sitio: sitio.value.trim() };
+    [...numeros, ...opcionales].forEach(n => { datos[n] = numberOrNull(q(n)); });
+    interruptores.forEach(i => { datos[i] = Number(q(i).checked); });
+    return datos;
+  }
+  function guardarBorrador(){
+    try{
+      if(aMedias()) localStorage.setItem(borradorKey, JSON.stringify({ ...leer(), horaManual, guardado: Date.now() }));
+      else localStorage.removeItem(borradorKey);
+    }catch(e){}
+  }
+  // Al abrir la app: lo que quedó a medias o, si no hay nada, el sitio más habitual.
+  function recuperar(){
+    let b = null;
+    try{ b = JSON.parse(localStorage.getItem(borradorKey)); }catch(e){}
+    const edad = b ? Date.now() - b.guardado : NaN;
+    if(edad >= 0 && edad <= BORRADOR_MAX_MS) rellenar(b, b.horaManual);
+    else sitio.value = sitiosPorUso()[0] || '';
+  }
+  // Media de los últimos registros parecidos; es lo que ponen − y + con el campo vacío.
+  function renderHabituales(){
+    const actual = leer();
+    numeros.forEach(n => {
+      const con = store.entries.filter(e => e[n] != null && parecidos(e, actual))
+        .sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 20);
+      q(n).dataset.habitual = con.length < MIN_HABITUAL ? '' : Math.round(average(con, n));
+    });
+  }
 
   function update(){
     const complete = [fecha, hora, sitio, ...numeros.map(q)]
@@ -1116,46 +1179,61 @@ function createForm({ q, tipo, timerKey, numeros, interruptores, opcionales = []
     q('chips').querySelectorAll('button').forEach(b => {
       b.setAttribute('aria-pressed', b.textContent === actual);
     });
+    renderHabituales();
+    guardarBorrador();
     onUpdate();
   }
-  function renderSitios(){
-    const counts = new Map();
+  // Primero los más usados en los últimos días; los empates y el resto, por su uso total.
+  function sitiosPorUso(){
+    const now = new Date();
+    const desde = localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - DIAS_SITIOS));
+    const usos = new Map();
     store.entries.forEach(e => {
       const s = (e.sitio || '').trim();
-      if(s) counts.set(s, (counts.get(s) || 0) + 1);
+      if(!s) return;
+      const u = usos.get(s) || { recientes: 0, total: 0 };
+      u.total++;
+      if(e.fecha >= desde && e.fecha <= localDate(now)) u.recientes++;
+      usos.set(s, u);
     });
-    const sorted = [...counts.keys()].sort((a,b) => counts.get(b) - counts.get(a));
+    return [...usos.keys()].sort((a, b) =>
+      usos.get(b).recientes - usos.get(a).recientes || usos.get(b).total - usos.get(a).total);
+  }
+  function renderSitios(){
+    const sorted = sitiosPorUso();
     q('sitioList').innerHTML = sorted.map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
     q('chips').innerHTML = sorted.slice(0, MAX_SITIOS)
       .map(s => `<button type="button">${escapeHtml(s)}</button>`).join('');
   }
 
-  // Devuelve al formulario un registro deshecho, para corregirlo.
-  function restore(entry){
-    fecha.value = entry.fecha;
-    hora.value = entry.hora;
-    horaManual = true;
-    sitio.value = entry.sitio;
-    [...numeros, ...opcionales].forEach(n => { q(n).value = entry[n] ?? ''; });
-    interruptores.forEach(i => { q(i).checked = !!entry[i]; });
+  function rellenar(datos, manual){
+    fecha.value = datos.fecha;
+    hora.value = datos.hora;
+    horaManual = !!manual;
+    sitio.value = datos.sitio;
+    [...numeros, ...opcionales].forEach(n => { q(n).value = datos[n] ?? ''; });
+    interruptores.forEach(i => { q(i).checked = !!datos[i]; });
     update();
   }
+  // Devuelve al formulario un registro deshecho, para corregirlo.
+  const restore = entry => rellenar(entry, true);
 
   form.addEventListener('input', update);
   form.addEventListener('change', update);
   [fecha, hora].forEach(el => el.addEventListener('input', () => { horaManual = true; }));
   q('chips').addEventListener('click', ev => {
     const btn = ev.target.closest('button');
-    if(btn) setValue(sitio, sitio.value.trim() === btn.textContent ? '' : btn.textContent);
+    if(btn) setValue(sitio, btn.textContent);
   });
   form.addEventListener('submit', ev => {
     ev.preventDefault();
     timer.stop();
-    const entry = { id: newId(), fecha: fecha.value, hora: hora.value };
-    numeros.forEach(n => { entry[n] = numberOrNull(q(n)); });
-    entry.sitio = sitio.value.trim();
-    interruptores.forEach(i => { entry[i] = Number(q(i).checked); });
-    opcionales.forEach(o => { entry[o] = numberOrNull(q(o)); });
+    const { fecha: dia, hora: h, sitio: lugar, ...resto } = leer();
+    const entry = { id: newId(), fecha: dia, hora: h };
+    numeros.forEach(n => { entry[n] = resto[n]; });
+    entry.sitio = lugar;
+    interruptores.forEach(i => { entry[i] = resto[i]; });
+    opcionales.forEach(o => { entry[o] = resto[o]; });
     const saved = store.add(entry);
 
     // Se vacía todo menos el sitio, que suele repetirse
@@ -1169,14 +1247,18 @@ function createForm({ q, tipo, timerKey, numeros, interruptores, opcionales = []
   setNow();
   return {
     timer,
+    recuperar,
+    get aMedias(){ return aMedias(); },
     refresh(){ renderSitios(); update(); },
     // En el móvil la app puede quedarse abierta horas en segundo plano: al volver,
     // la hora se pone al día salvo que haya un registro a medias.
     wake(){
       timer.sync();
-      const aMedias = timer.running || horaManual || [...numeros, ...opcionales].some(n => q(n).value) ||
-                      interruptores.some(i => q(i).checked);
-      if(!aMedias && Date.now() - horaPuesta > HORA_CADUCA_MS) setNow();
+      if(aMedias() || Date.now() - horaPuesta <= HORA_CADUCA_MS) return;
+      setNow();
+      sitio.value = sitiosPorUso()[0] || '';
+      renderSitios();
+      update();
     }
   };
 }
@@ -1363,9 +1445,9 @@ const vater = {
   borrar: 'los registros de váter',
   summary(){
     const t = lastTime(stores.vater.entries);
-    if(!t) return ['Sin registros', 'Apunta aquí el primero'];
+    if(!t) return ['Nada aún', 'Apunta aquí el primero'];
     const pasado = elapsed(t);
-    return pasado ? [pasado, 'desde la última vez'] : ['Ahora mismo', 'fue la última vez'];
+    return pasado ? [pasado, 'desde la última vez'] : ['Ahora', 'fue la última vez'];
   },
   refresh(){ vater.history.render(); vater.form.refresh(); },
   wake(){ vater.form.wake(); vater.history.render(); }
@@ -1387,7 +1469,7 @@ vater.history = createHistory({
   onRemove: id => removeEntry('vater', id)
 });
 vater.form = createForm({
-  q: $, tipo: 'vater', timerKey: TIMER_KEY,
+  q: $, tipo: 'vater', timerKey: TIMER_KEY, borradorKey: BORRADOR_KEY,
   numeros: ['duracion', 'papel'],
   interruptores: ['perfect', 'lactosa', 'masturbacion'],
   opcionales: ['bristol'],
@@ -1405,11 +1487,11 @@ const ducha = {
   summary(){
     const list = stores.ducha.entries;
     const t = lastTime(list);
-    if(!t) return ['Sin duchas', 'Apunta aquí la primera'];
+    if(!t) return ['Nada aún', 'Apunta aquí la primera'];
     const pelo = lastTime(list.filter(e => e.pelo));
     const pasado = elapsed(t);
     const texto = pasado ? 'desde la última ducha' : 'fue la última ducha';
-    return [pasado || 'Ahora mismo', !pelo ? texto : pelo === t ? `${texto}, con lavado de pelo` : `${texto}, pelo hace ${elapsed(pelo)}`];
+    return [pasado || 'Ahora', !pelo ? texto : pelo === t ? `${texto}, con lavado de pelo` : `${texto}, pelo hace ${elapsed(pelo)}`];
   },
   refresh(){ ducha.history.render(); ducha.form.refresh(); },
   wake(){ ducha.form.wake(); ducha.history.render(); }
@@ -1430,7 +1512,8 @@ ducha.history = createHistory({
   onRemove: id => removeEntry('ducha', id)
 });
 ducha.form = createForm({
-  q: qDucha, tipo: 'ducha', timerKey: TIMER_DUCHA_KEY,
+  q: qDucha, tipo: 'ducha', timerKey: TIMER_DUCHA_KEY, borradorKey: BORRADOR_DUCHA_KEY,
+  parecidos: (e, actual) => !!e.pelo === !!actual.pelo, // lavarse el pelo alarga la ducha
   numeros: ['duracion'],
   interruptores: ['pelo', 'afeitado'],
   nombre: 'Ducha guardada',
@@ -1513,7 +1596,7 @@ const cuidados = {
   borrar: 'los cuidados',
   summary(){
     const c = cuidadoPendiente();
-    if(!c) return ['Sin cuidados', 'Un toque para apuntar cada cosa'];
+    if(!c) return ['Nada aún', 'Un toque para apuntar cada cosa'];
     const [desde, hecho] = CUIDADOS_FRASES[c.clave];
     if(c.dias < 2) return [c.dias ? 'Ayer' : 'Hoy', hecho];
     return [daysText(c.dias), c.media === null ? desde : `${desde}, sueles ${c.media <= 1 ? 'a diario' : 'cada ' + daysText(c.media)}`];
@@ -1540,11 +1623,30 @@ function refreshAll(){
   Object.values(pestanas).forEach(p => p.refresh());
   renderComun();
 }
-function renderComun(){
-  const [dato, texto] = pestanas[activa].summary();
+// El dato grande: el cronómetro si está en marcha y, si no, el tiempo desde la última vez.
+function renderCabecera(){
+  const { form, summary } = pestanas[activa];
+  const running = !!form?.timer.running;
+  const [dato, texto] = running ? [form.timer.clock(), `Empezaste a las ${form.timer.inicio()}`] : summary();
   $('dato').textContent = dato;
-  $('dato').classList.toggle('long', dato.length > 10);
+  $('dato').classList.toggle('long', dato.length > (form ? 7 : 9)); // con botón hay menos sitio
   $('last').textContent = texto;
+  $('cronoBtn').hidden = !form;
+  $('cronoBtn').classList.toggle('on', running);
+  $('cronoTexto').textContent = running ? 'Parar' : 'Empezar';
+  document.querySelectorAll('.tabs button').forEach(b => {
+    b.classList.toggle('timing', !!pestanas[b.dataset.tab].form?.timer.running);
+  });
+}
+$('cronoBtn').addEventListener('click', () => {
+  const { timer } = pestanas[activa].form;
+  if(timer.running) timer.stop();
+  else timer.begin();
+  $('dato').classList.add('salta');
+  reanimar($('dato'));
+});
+function renderComun(){
+  renderCabecera();
   $('wipeBtn').textContent = `Borrar ${pestanas[activa].borrar}`;
   const conectada = !!claveHoja();
   $('connectBtn').textContent = !conectada ? 'Conectar con la hoja'
@@ -1924,14 +2026,16 @@ document.addEventListener('visibilitychange', () => {
   retryPending();
 });
 
-setInterval(renderComun, 30000); // el tiempo de la cabecera avanza con la app abierta
+setInterval(renderCabecera, 30000); // el tiempo de la cabecera avanza con la app abierta
 
 cuidadosHoy();
 vater.form.timer.sync();
 ducha.form.timer.sync();
+vater.form.recuperar();
+ducha.form.recuperar();
 refreshAll();
-// Se abre siempre en Váter, salvo que haya una ducha cronometrándose.
-showTab(ducha.form.timer.running && !vater.form.timer.running ? 'ducha' : 'vater');
+// Se abre en Váter, salvo que solo haya una ducha cronometrándose o a medias.
+showTab(ducha.form.aMedias && !vater.form.aMedias ? 'ducha' : 'vater');
 retryPending();
 </script>
 </body>
