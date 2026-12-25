@@ -208,6 +208,20 @@
   .stepper button::after{content:''; position:absolute; inset:-4px 0;}
   .stepper button:active{background:var(--tint);}
 
+  /* Cronómetro */
+  .duration{display:flex; align-items:center; gap:12px;}
+  .duration > button{
+    height:36px;
+    padding:0;
+    border-radius:10px;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  #timerStart{width:44px; display:grid; place-items:center; background:var(--control); color:var(--accent-text);}
+  #timerStart:active{background:var(--tint);}
+  #timerStop{padding:0 18px; background:var(--accent); color:#FFFFFF; font-size:15px; font-weight:600;}
+  #timerClock{font-size:20px; font-weight:600; font-variant-numeric:tabular-nums;}
+
   /* El rollo: se tira del papel para marcar cuántos cuadros */
   .paper{
     --sq:28px;
@@ -362,6 +376,8 @@
 
   @media (max-width:350px){
     .when input{padding:0 6px;}
+    .duration{gap:6px;}
+    .stepper button, #timerStart{width:38px;}
     .stats{grid-template-columns:1fr 1fr;}
   }
   @media (min-width:900px){
@@ -408,10 +424,15 @@
 
       <div class="row">
         <label for="duracion">Duración <span class="sr-only">en minutos</span></label>
-        <span class="stepper">
-          <button type="button" data-step="-1" aria-label="Un minuto menos">−</button>
-          <input type="number" id="duracion" min="0" step="1" inputmode="numeric" placeholder="min">
-          <button type="button" data-step="1" aria-label="Un minuto más">+</button>
+        <span class="duration">
+          <button type="button" id="timerStart" aria-label="Empezar cronómetro" title="Empezar cronómetro"><svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10" cy="13" r="7.5"/><path d="M10 13V8.8M7.6 1.5h4.8M10 1.5v4M16.2 5.4l1.2 1.2"/></svg></button>
+          <span id="timerClock" role="timer" hidden></span>
+          <button type="button" id="timerStop" hidden>Parar</button>
+          <span class="stepper" id="duracionStepper">
+            <button type="button" data-step="-1" aria-label="Un minuto menos">−</button>
+            <input type="number" id="duracion" min="0" step="1" inputmode="numeric" placeholder="min">
+            <button type="button" data-step="1" aria-label="Un minuto más">+</button>
+          </span>
         </span>
       </div>
 
@@ -480,11 +501,13 @@
 <script>
 const STORE_KEY = 'bitacora_entries_v1';
 const PENDING_KEY = 'bitacora_pendientes_v1'; // ids que no llegaron a la hoja de cálculo
+const TIMER_KEY = 'bitacora_crono_v1';        // cuándo empezó el cronómetro en marcha
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwtGoFmCs_ItXVMwD99lgtulMZd5T6PRHSivKoqJWucTdXtzA-BrKCZJx61cVWA4Mqbhw/exec';
 
 const MAX_VISIBLES = 8;
 const MAX_SITIOS = 6;
 const HORA_CADUCA_MS = 30 * 60 * 1000;
+const CRONO_MAX_MS = 3 * 60 * 60 * 1000;      // más que esto es un cronómetro olvidado
 const FLAGS = ['perfect', 'lactosa', 'masturbacion'];
 
 const $ = id => document.getElementById(id);
@@ -566,7 +589,7 @@ const numberOrNull = input => input.value ? parseInt(input.value, 10) : null;
 
 function updateForm(){
   const complete = [fechaInput, horaInput, sitioInput, duracionInput, papelInput]
-    .every(el => el.value.trim() !== '');
+    .every(el => el.value.trim() !== '' || (el === duracionInput && timerStart));
   submitBtn.classList.toggle('ready', complete);
   renderPaper(numberOrNull(papelInput) || 0);
   const sitio = sitioInput.value.trim();
@@ -584,8 +607,7 @@ function setValue(input, value){
 
 let horaPuesta = 0;       // cuándo se rellenó la hora automáticamente
 let horaManual = false;   // el usuario ha cambiado la fecha o la hora
-function setNow(){
-  const now = new Date();
+function setNow(now = new Date()){
   fechaInput.value = localDate(now);
   horaInput.value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   horaPuesta = now.getTime();
@@ -597,7 +619,7 @@ setNow();
 // En el móvil la app puede quedarse abierta horas en segundo plano: al volver,
 // la hora se pone al día salvo que haya un registro a medias.
 function refreshStaleTime(){
-  const aMedias = horaManual || duracionInput.value || papelInput.value ||
+  const aMedias = timerStart || horaManual || duracionInput.value || papelInput.value ||
                   FLAGS.some(f => $(f).checked);
   if(!aMedias && Date.now() - horaPuesta > HORA_CADUCA_MS) setNow();
 }
@@ -631,6 +653,67 @@ document.querySelectorAll('.stepper').forEach(stepper => {
     btn.addEventListener('contextmenu', ev => ev.preventDefault());
     btn.addEventListener('click', () => { if(!held) step(); held = false; });
   });
+});
+
+/* ---------- Cronómetro ---------- */
+
+// Se guarda la hora de inicio, no los segundos: así sigue contando
+// aunque el móvil cierre la app o se bloquee la pantalla.
+let timerStart = 0;
+let timerTick;
+
+function setTimer(start){
+  timerStart = start;
+  try{
+    if(start) localStorage.setItem(TIMER_KEY, start);
+    else localStorage.removeItem(TIMER_KEY);
+  }catch(e){}
+  renderTimer();
+}
+// Recupera el cronómetro guardado; si lleva demasiado tiempo en marcha, lo descarta.
+function syncTimer(){
+  let start = timerStart;
+  try{ start = Number(localStorage.getItem(TIMER_KEY)) || 0; }catch(e){}
+  const elapsed = Date.now() - start;
+  if(start && (elapsed < 0 || elapsed > CRONO_MAX_MS)) setTimer(0);
+  else{
+    if(start && start !== timerStart) setNow(new Date(start));
+    timerStart = start;
+    renderTimer();
+  }
+}
+function renderTimer(){
+  const running = !!timerStart;
+  $('timerStart').hidden = running;
+  $('duracionStepper').hidden = running;
+  $('timerClock').hidden = !running;
+  $('timerStop').hidden = !running;
+  clearInterval(timerTick);
+  if(running){
+    showElapsed();
+    timerTick = setInterval(showElapsed, 1000);
+  }
+}
+function showElapsed(){
+  const sec = Math.floor((Date.now() - timerStart) / 1000);
+  $('timerClock').textContent = `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
+}
+function stopTimer(){
+  if(!timerStart) return;
+  const min = Math.max(1, Math.round((Date.now() - timerStart) / 60000));
+  setTimer(0);
+  setValue(duracionInput, min);
+}
+$('timerStart').addEventListener('click', () => {
+  if(!horaManual) setNow();
+  duracionInput.value = '';
+  setTimer(Date.now());
+  updateForm();
+  $('timerStop').focus({ preventScroll:true });
+});
+$('timerStop').addEventListener('click', () => {
+  stopTimer();
+  $('timerStart').focus({ preventScroll:true });
 });
 
 /* ---------- Rollo de papel ---------- */
@@ -848,6 +931,7 @@ function showSaved(){
 
 form.addEventListener('submit', (ev) => {
   ev.preventDefault();
+  stopTimer();
   const entry = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
     fecha: fechaInput.value,
@@ -918,16 +1002,19 @@ $('wipeBtn').addEventListener('click', () => {
 
 window.addEventListener('storage', () => {
   entries = loadEntries();
+  syncTimer();
   refresh();
 });
 window.addEventListener('online', retryPending);
 document.addEventListener('visibilitychange', () => {
   if(document.hidden) return;
+  syncTimer();
   refreshStaleTime();
   renderHistory();
   retryPending();
 });
 
+syncTimer();
 refresh();
 retryPending();
 </script>
