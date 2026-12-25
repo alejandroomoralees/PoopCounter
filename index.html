@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tracker">
-<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0A62D6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C3C85" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <title>Tracker</title>
@@ -15,14 +15,16 @@
 <style>
   :root{
     color-scheme: light dark;
-    --bg: #F2F2F7;
+    --bg: #F4F4F2;
     --card: #FFFFFF;
     --fg: #000000;
     --sub: #67676C;
-    --line: #DEDEE3;
-    --control: #EDEDF2;
-    --accent: #006AE0;
-    --accent-text: #0062D1;
+    --line: #E2E2DE;
+    --control: #EEEEEB;
+    /* Color de la pestaña: azul en Váter, turquesa en Ducha, morado en Cuidados */
+    --hero: #0A62D6;
+    --accent: #0A62D6;
+    --accent-text: #0A5BC7;
     --tint: #DCEBFF;
     --ok: #1F7A3A;
     --danger: #C9252D;
@@ -38,6 +40,15 @@
     --n2: #2370CD; --n2-fg: #FFFFFF;
     --n3: #0E3D7E; --n3-fg: #FFFFFF;
   }
+  html[data-tab="ducha"]{
+    --hero: #00737D; --accent: #00737D; --accent-text: #006A73; --tint: #D2F0F1;
+    --n1: #83CDD0; --n1-fg: #000000;
+    --n2: #007E88; --n2-fg: #FFFFFF;
+    --n3: #00424A; --n3-fg: #FFFFFF;
+  }
+  html[data-tab="cuidados"]{
+    --hero: #8A3A8F; --accent: #8A3A8F; --accent-text: #84358A; --tint: #F6DFF5;
+  }
   @media (prefers-color-scheme: dark){
     :root{
       --bg: #000000;
@@ -46,6 +57,8 @@
       --sub: #A1A1A8;
       --line: #38383A;
       --control: #2C2C2F;
+      --hero: #0C3C85;
+      --accent: #1A6BDB;
       --accent-text: #4DA3FF;
       --tint: #12315A;
       --danger: #FF6961;
@@ -57,6 +70,15 @@
       --n1: #1757AC; --n1-fg: #FFFFFF;
       --n2: #338CED; --n2-fg: #000000;
       --n3: #B6D5F8; --n3-fg: #000000;
+    }
+    html[data-tab="ducha"]{
+      --hero: #004D54; --accent: #007B85; --accent-text: #4CC9D0; --tint: #0C3B40;
+      --n1: #0B5F67; --n1-fg: #FFFFFF;
+      --n2: #26A5AF; --n2-fg: #000000;
+      --n3: #B0E8EA; --n3-fg: #000000;
+    }
+    html[data-tab="cuidados"]{
+      --hero: #59255E; --accent: #9C48A2; --accent-text: #E39BE7; --tint: #45204A;
     }
   }
 
@@ -71,6 +93,14 @@
     line-height:1.3;
     min-height:100vh;
     padding:max(16px, env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom));
+  }
+  /* La hora y la batería del iPhone, siempre sobre el color de la pestaña */
+  body::before{
+    content:'';
+    position:fixed; top:0; left:0; right:0; z-index:2;
+    height:env(safe-area-inset-top);
+    background:var(--hero);
+    transition:background-color .25s;
   }
   button, input{font:inherit; color:inherit;}
   button{
@@ -87,13 +117,54 @@
   }
 
   .sheet{max-width:460px; margin:0 auto;}
-  header{margin-bottom:12px;}
-  h1{font-size:30px; line-height:1.15; font-weight:700; letter-spacing:-0.02em; margin:0;}
+  /* La sombra lleva el color hasta los bordes de la pantalla sin crear desplazamiento */
+  .hero{
+    margin-bottom:-72px;
+    padding-bottom:90px;
+    background:var(--hero);
+    box-shadow:0 0 0 100vmax var(--hero);
+    clip-path:inset(-100vmax -100vmax 0);
+    color:#FFFFFF;
+    transition:background-color .25s, box-shadow .25s;
+  }
+  .hero-main{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:8px;}
+  /* Empezar y parar el cronómetro */
+  .crono{
+    flex:none;
+    display:flex; align-items:center; gap:8px;
+    height:48px;
+    padding:0 18px 0 15px;
+    border-radius:24px;
+    background:#FFFFFF;
+    color:var(--hero);
+    font-weight:700;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .crono:active{transform:scale(.97);}
+  .crono:focus-visible{outline-color:#FFFFFF;}
+  .crono svg{width:20px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round;}
+  .crono .parar, .crono.on .empezar{display:none;}
+  .crono.on .parar{display:block; fill:currentColor; stroke:none;}
+  h1{font-size:17px; line-height:22px; font-weight:600; margin:0;}
+  .big{
+    margin:0;
+    min-width:0;
+    white-space:nowrap;
+    font-size:52px;
+    line-height:56px;
+    font-weight:800;
+    letter-spacing:-0.035em;
+    font-variant-numeric:tabular-nums;
+    transform-origin:left center;
+  }
+  .big.long{font-size:38px;}
   h2{font-size:22px; line-height:1.2; font-weight:700; letter-spacing:-0.01em; margin:0;}
-  .last{margin:3px 0 0; font-size:15px; color:var(--sub);}
+  .last{margin:4px 0 0; font-size:15px; line-height:20px;}
+  .pane{position:relative;}
 
   /* Grupo de filas, como en Ajustes de iOS */
-  .group{background:var(--card); border-radius:14px; overflow:hidden;}
+  .group{background:var(--card); border-radius:22px; overflow:hidden;}
   .row{
     display:flex;
     align-items:center;
@@ -119,9 +190,10 @@
     min-width:0;
     padding:0 10px;
     border:none;
-    border-radius:8px;
+    border-radius:12px;
     background:var(--control);
     font-size:16px;
+    font-weight:500;
     text-align:center;
     -webkit-appearance:none;
     appearance:none;
@@ -195,10 +267,10 @@
   .stepper input::placeholder{color:var(--sub); font-weight:400;}
   .stepper button{
     position:relative;
-    width:44px;
-    height:36px;
+    width:38px;
+    height:38px;
     padding:0;
-    border-radius:10px;
+    border-radius:50%;
     background:var(--control);
     color:var(--accent-text);
     font-size:22px;
@@ -207,22 +279,10 @@
     -webkit-user-select:none;
     -webkit-touch-callout:none;
   }
-  .stepper button::after{content:''; position:absolute; inset:-4px 0;}
+  .stepper button::after{content:''; position:absolute; inset:-4px -3px;}
   .stepper button:active{background:var(--tint);}
 
-  /* Cronómetro */
-  .duration{display:flex; align-items:center; gap:12px;}
-  .duration > button{
-    height:36px;
-    padding:0;
-    border-radius:10px;
-    user-select:none;
-    -webkit-user-select:none;
-  }
-  [id$="timerStart"]{width:44px; display:grid; place-items:center; background:var(--control); color:var(--accent-text);}
-  [id$="timerStart"]:active{background:var(--tint);}
-  [id$="timerStop"]{padding:0 18px; background:var(--accent); color:#FFFFFF; font-size:15px; font-weight:600;}
-  [id$="timerClock"]{font-size:20px; font-weight:600; font-variant-numeric:tabular-nums;}
+  .counting{line-height:38px; color:var(--sub);}
 
   /* El rollo: se tira del papel para marcar cuántos cuadros */
   .paper{
@@ -230,7 +290,7 @@
     position:relative;
     height:60px;
     margin:0 16px 14px;
-    border-radius:10px;
+    border-radius:14px;
     background:var(--hollow);
     overflow:hidden;
     cursor:grab;
@@ -297,21 +357,40 @@
   .switch input:checked{background:var(--accent);}
   .switch input:checked::after{transform:translateX(20px);}
 
+  /* Sí o no, en botones compactos */
+  .flags{display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px 14px; position:relative;}
+  .flags::before{content:''; position:absolute; top:0; left:16px; right:0; height:1px; background:var(--line);}
+  .flags label{position:relative; flex:1 1 auto;}
+  .flags input{position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer;}
+  .flags span{
+    display:block;
+    padding:0 12px;
+    border-radius:20px;
+    background:var(--control);
+    font-size:15px;
+    line-height:40px;
+    text-align:center;
+    white-space:nowrap;
+    transition:background .18s, color .18s;
+  }
+  .flags input:checked + span{background:var(--accent); color:#FFFFFF; font-weight:600;}
+  .flags input:focus-visible + span{outline:2px solid var(--accent-text); outline-offset:2px;}
+
   .submit{
     width:100%;
-    min-height:52px;
+    min-height:54px;
     margin-top:16px;
-    border-radius:14px;
+    border-radius:18px;
     background:var(--tint);
     color:var(--accent-text);
-    font-weight:600;
+    font-weight:700;
     transition:background .2s, color .2s;
   }
   .submit.ready{background:var(--accent); color:#FFFFFF;}
   /* Siempre a mano, por encima de las pestañas */
   .pane .submit{
     position:sticky;
-    bottom:calc(58px + env(safe-area-inset-bottom));
+    bottom:calc(60px + env(safe-area-inset-bottom));
     z-index:1;
     box-shadow:0 0 0 8px var(--bg);
   }
@@ -325,7 +404,7 @@
   .bristol-types button{
     height:48px;
     padding:4px 0 2px;
-    border-radius:9px;
+    border-radius:12px;
     background:var(--control);
     font-size:13px;
     line-height:1.1;
@@ -336,13 +415,13 @@
 
   /* Aviso con Deshacer */
   .toast{
-    position:fixed; left:50%; bottom:calc(58px + env(safe-area-inset-bottom)); z-index:3;
+    position:fixed; left:50%; bottom:calc(60px + env(safe-area-inset-bottom)); z-index:3;
     transform:translateX(-50%);
     width:min(428px, calc(100vw - 32px));
-    min-height:52px;
+    min-height:54px;
     display:flex; align-items:center; justify-content:space-between; gap:12px;
     padding:0 6px 0 18px;
-    border-radius:14px;
+    border-radius:18px;
     background:var(--ok);
     color:#FFFFFF;
     font-weight:600;
@@ -351,14 +430,15 @@
   .toast button:focus-visible{outline-color:#FFFFFF; outline-offset:-4px;}
 
   /* Tendencias */
-  .trends-btn{width:100%; margin-top:10px; border-radius:14px; background:var(--card); color:var(--accent-text); text-align:left;}
+  .trends-btn{width:100%; min-height:52px; margin-top:10px; border-radius:18px; background:var(--card); color:var(--accent-text); text-align:left;}
+  .trends-btn::before{content:none;}
   .trends{
     width:100%;
     max-width:520px;
     max-height:88vh;
     margin:auto auto 0;
     padding:0 20px calc(28px + env(safe-area-inset-bottom));
-    border-radius:18px 18px 0 0;
+    border-radius:22px 22px 0 0;
     overflow-y:auto;
     overscroll-behavior:contain;
   }
@@ -447,22 +527,44 @@
     position:fixed; left:0; right:0; bottom:0; z-index:2;
     display:flex;
     justify-content:center;
-    padding:0 16px env(safe-area-inset-bottom);
+    gap:4px;
+    padding:4px 16px calc(4px + env(safe-area-inset-bottom));
     background:var(--card);
-    border-top:1px solid var(--line);
+    box-shadow:0 -4px 20px rgba(0,0,0,.07);
   }
   .tabs button{
     flex:1;
     max-width:150px;
-    height:50px;
+    height:44px;
     padding:0;
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
-    font-size:11px;
-    font-weight:500;
+    display:flex; align-items:center; justify-content:center; gap:7px;
+    border-radius:22px;
+    font-size:15px;
+    font-weight:600;
     color:var(--sub);
+    transition:background-color .2s, color .2s;
   }
-  .tabs button:focus-visible{outline-offset:-3px; border-radius:10px;}
-  .tabs [aria-current]{color:var(--accent-text);}
+  .tabs button:focus-visible{outline-offset:-3px;}
+  .tabs [aria-current]{background:var(--accent); color:#FFFFFF;}
+  /* Punto: hay un cronómetro en marcha en esa pestaña */
+  .tabs button{position:relative;}
+  .tabs .timing:not([aria-current]) svg{color:var(--accent-text);}
+  .tabs .timing:not([aria-current])::after{
+    content:'';
+    position:absolute; top:7px; left:calc(50% + 11px);
+    width:9px; height:9px;
+    border-radius:50%;
+    background:var(--danger);
+    box-shadow:0 0 0 2px var(--card);
+  }
+  .tabs [aria-current]:focus-visible{outline-color:#FFFFFF;}
+  /* En el móvil solo se lee el nombre de la pestaña abierta */
+  @media (max-width:899px){
+    .tabs [aria-current]{flex-grow:1.4;}
+    .tabs button:not([aria-current]) span{
+      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+    }
+  }
   .tabs svg{width:25px; height:25px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;}
 
   /* Cuidados */
@@ -488,7 +590,7 @@
     width:min(400px, calc(100vw - 32px));
     padding:20px;
     border:none;
-    border-radius:18px;
+    border-radius:22px;
     background:var(--card);
     color:var(--fg);
   }
@@ -505,26 +607,39 @@
 
   [hidden]{display:none !important;}
 
+  /* Solo en respuesta a un toque: cambiar de pestaña y guardar */
+  .animar .pane, .animar .big, .animar .last{animation:entra .22s ease-out;}
+  .big.salta{animation:salta .38s ease-out;}
+  .toast{animation:sube .24s ease-out;}
+  @keyframes entra{from{opacity:0; transform:translateY(10px);}}
+  @keyframes salta{40%{transform:scale(1.09);}}
+  @keyframes sube{from{opacity:0; transform:translate(-50%, 16px);}}
+
   @media (max-width:350px){
     .when input{padding:0 6px;}
-    .duration{gap:6px;}
-    .stepper button, [id$="timerStart"]{width:38px;}
+    .big{font-size:42px;}
+    .big.long{font-size:32px;}
     .stats{grid-template-columns:1fr 1fr;}
   }
   @media (min-width:900px){
     body{padding-bottom:48px;}
-    .sheet{max-width:940px; padding-top:24px;}
+    .sheet{max-width:940px; padding-top:12px;}
+    /* Las pestañas van dentro de la cabecera */
+    .hero{margin-bottom:-60px; padding-bottom:80px;}
     .tabs{
-      position:static;
+      position:relative;
       justify-content:flex-start;
-      gap:4px;
-      margin-bottom:20px;
+      margin-bottom:44px;
       padding:0;
-      border:none;
       background:none;
+      box-shadow:none;
     }
-    .tabs button{flex:none; flex-direction:row; gap:8px; height:44px; padding:0 16px; border-radius:22px; font-size:15px;}
-    .tabs [aria-current]{background:var(--tint);}
+    .tabs button{flex:none; padding:0 18px; color:#FFFFFF;}
+    .tabs button:focus-visible{outline-color:#FFFFFF; outline-offset:2px;}
+    .tabs .timing:not([aria-current]) svg{color:inherit;}
+    .tabs .timing:not([aria-current])::after{left:36px; background:#FFFFFF; box-shadow:none;}
+    .hero-main{justify-content:flex-start; gap:28px;}
+    .tabs [aria-current]{background:#FFFFFF; color:var(--hero);}
     .data{width:calc(50% - 20px); margin-left:auto;}
     .pane .submit{position:static; box-shadow:none;}
     .toast{bottom:24px;}
@@ -545,15 +660,23 @@
 <body>
 <main class="sheet">
 
-  <header>
+  <header class="hero">
     <h1>Tracker</h1>
+    <div class="hero-main">
+      <p class="big" id="dato"></p>
+      <button type="button" class="crono" id="cronoBtn">
+        <svg class="empezar" viewBox="0 0 20 22" aria-hidden="true"><circle cx="10" cy="13" r="7.5"/><path d="M10 13V9M7.5 1.5h5M10 1.5v4"/></svg>
+        <svg class="parar" viewBox="0 0 20 22" aria-hidden="true"><rect x="3" y="4" width="14" height="14" rx="3"/></svg>
+        <span id="cronoTexto"></span><span class="sr-only"> cronómetro</span>
+      </button>
+    </div>
     <p class="last" id="last"></p>
   </header>
 
   <nav class="tabs" aria-label="Secciones">
-    <button type="button" data-tab="vater" aria-current="page"><svg viewBox="0 0 24 24"><ellipse cx="8.5" cy="6" rx="5.5" ry="2.8"/><path d="M3 6v11.500c0 1.6 2.5 2.8 5.5 2.800s5.5-1.2 5.5-2.800V6"/><path d="M14 8.500h7v8.500h-7M17.5 8.500v1.700M17.5 12v1.700M17.5 15.300V17"/><path d="M7.6 6h1.8"/></svg>Váter</button>
-    <button type="button" data-tab="ducha"><svg viewBox="0 0 24 24"><path d="M4 21V6.500a3.5 3.5 0 0 1 7-.5"/><path d="M6.5 11a5 5 0 0 1 9-4.300z"/><path d="M12.5 13.500l.8 1.400M15.8 11.500l.8 1.400M19 9.600l.8 1.400M15.3 18l.8 1.400M18.6 16l.8 1.4"/></svg>Ducha</button>
-    <button type="button" data-tab="cuidados"><svg viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.8"/><circle cx="6" cy="17.5" r="2.8"/><path d="M8.3 8.2 20.5 17.500M8.3 15.8 20.5 6.5"/></svg>Cuidados</button>
+    <button type="button" data-tab="vater" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="8.5" cy="6" rx="5.5" ry="2.8"/><path d="M3 6v11.500c0 1.6 2.5 2.8 5.5 2.800s5.5-1.2 5.5-2.800V6"/><path d="M14 8.500h7v8.500h-7M17.5 8.500v1.700M17.5 12v1.700M17.5 15.300V17"/><path d="M7.6 6h1.8"/></svg><span>Váter</span></button>
+    <button type="button" data-tab="ducha"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V6.500a3.5 3.5 0 0 1 7-.5"/><path d="M6.5 11a5 5 0 0 1 9-4.300z"/><path d="M12.5 13.500l.8 1.400M15.8 11.500l.8 1.400M19 9.600l.8 1.400M15.3 18l.8 1.400M18.6 16l.8 1.4"/></svg><span>Ducha</span></button>
+    <button type="button" data-tab="cuidados"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.8"/><circle cx="6" cy="17.5" r="2.8"/><path d="M8.3 8.2 20.5 17.500M8.3 15.8 20.5 6.5"/></svg><span>Cuidados</span></button>
   </nav>
 
   <div class="pane" id="pane-vater">
@@ -577,9 +700,7 @@
         <div class="row">
           <label for="duracion">Duración <span class="sr-only">en minutos</span></label>
           <span class="duration">
-            <button type="button" id="timerStart" aria-label="Empezar cronómetro" title="Empezar cronómetro"><svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10" cy="13" r="7.5"/><path d="M10 13V8.8M7.6 1.5h4.8M10 1.5v4M16.2 5.4l1.2 1.2"/></svg></button>
-            <span id="timerClock" role="timer" hidden></span>
-            <button type="button" id="timerStop" hidden>Parar</button>
+            <span class="counting" id="contando" hidden>Contando…</span>
             <span class="stepper" id="duracionStepper">
               <button type="button" data-step="-1" aria-label="Un minuto menos">−</button>
               <input type="number" id="duracion" min="0" step="1" inputmode="numeric" placeholder="min">
@@ -592,7 +713,7 @@
           <label for="papel">Cuadros de papel</label>
           <span class="stepper">
             <button type="button" data-step="-1" aria-label="Un cuadro menos">−</button>
-            <input type="number" id="papel" min="0" step="1" inputmode="numeric" placeholder="0">
+            <input type="number" id="papel" min="0" step="1" inputmode="numeric" placeholder="–">
             <button type="button" data-step="1" aria-label="Un cuadro más">+</button>
           </span>
         </div>
@@ -623,9 +744,10 @@
           <input type="hidden" id="bristol">
         </div>
 
-        <label class="row switch">Perfect <input type="checkbox" role="switch" id="perfect"></label>
-        <label class="row switch">Por lactosa <input type="checkbox" role="switch" id="lactosa"></label>
-        <label class="row switch">Masturbación <input type="checkbox" role="switch" id="masturbacion"></label>
+        <div class="flags">
+          <label><input type="checkbox" id="perfect"><span>Perfect</span></label>
+          <label><input type="checkbox" id="masturbacion"><span>Masturbación</span></label>
+        </div>
       </div>
 
       <button type="submit" class="submit" id="submitBtn">Guardar registro</button>
@@ -679,9 +801,7 @@
         <div class="row">
           <label for="ducha-duracion">Duración <span class="sr-only">en minutos</span></label>
           <span class="duration">
-            <button type="button" id="ducha-timerStart" aria-label="Empezar cronómetro" title="Empezar cronómetro"><svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10" cy="13" r="7.5"/><path d="M10 13V8.8M7.6 1.5h4.8M10 1.5v4M16.2 5.4l1.2 1.2"/></svg></button>
-            <span id="ducha-timerClock" role="timer" hidden></span>
-            <button type="button" id="ducha-timerStop" hidden>Parar</button>
+            <span class="counting" id="ducha-contando" hidden>Contando…</span>
             <span class="stepper" id="ducha-duracionStepper">
               <button type="button" data-step="-1" aria-label="Un minuto menos">−</button>
               <input type="number" id="ducha-duracion" min="0" step="1" inputmode="numeric" placeholder="min">
@@ -782,6 +902,8 @@ const CUIDADOS_KEY = 'bitacora_cuidados_v1';
 const PENDING_KEY = 'bitacora_pendientes_v1'; // ids que no llegaron a la hoja de cálculo
 const TIMER_KEY = 'bitacora_crono_v1';        // cuándo empezó el cronómetro en marcha
 const TIMER_DUCHA_KEY = 'bitacora_crono_ducha_v1';
+const BORRADOR_KEY = 'bitacora_borrador_v1';  // registro a medias, por si el móvil cierra la app
+const BORRADOR_DUCHA_KEY = 'bitacora_borrador_ducha_v1';
 const CLAVE_KEY = 'bitacora_clave_v1';        // clave de la hoja; solo vive en este dispositivo
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwtGoFmCs_ItXVMwD99lgtulMZd5T6PRHSivKoqJWucTdXtzA-BrKCZJx61cVWA4Mqbhw/exec';
 
@@ -789,9 +911,19 @@ const MAX_VISIBLES = 8;
 const MAX_SITIOS = 6;
 const HORA_CADUCA_MS = 30 * 60 * 1000;
 const CRONO_MAX_MS = 3 * 60 * 60 * 1000;      // más que esto es un cronómetro olvidado
+const BORRADOR_MAX_MS = CRONO_MAX_MS;
+const DIAS_SITIOS = 7;                        // los sitios se ordenan por su uso reciente
+const MIN_HABITUAL = 3;                       // registros para proponer un valor habitual
 const DESHACER_MS = 6000;
 const VERSION_SCRIPT = 3;                     // versión de apps-script.gs que necesita esta app
 const CUIDADOS = { afeitado:'Afeitado', unas:'Uñas', peluqueria:'Peluquería' };
+
+// Para el dato de la cabecera: "9 días / desde el afeitado", "Hoy / te afeitaste"
+const CUIDADOS_FRASES = {
+  afeitado: ['desde el afeitado', 'te afeitaste'],
+  unas: ['desde el corte de uñas', 'te cortaste las uñas'],
+  peluqueria: ['desde la peluquería', 'fuiste a la peluquería']
+};
 
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
@@ -867,12 +999,13 @@ function dayName(fecha){
   const text = d.toLocaleDateString('es-ES', opts);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
-function timeAgo(date){
+// Tiempo pasado: "12 min", "25 h", "3 días"; vacío si acaba de ocurrir.
+function elapsed(date){
   const min = Math.floor((Date.now() - date) / 60000);
-  if(min < 1) return 'ahora mismo';
-  if(min < 60) return `hace ${min} min`;
-  if(min < 48 * 60) return `hace ${Math.floor(min / 60)} h`;
-  return `hace ${Math.floor(min / 1440)} días`;
+  if(min < 1) return '';
+  if(min < 60) return `${min} min`;
+  if(min < 48 * 60) return `${Math.floor(min / 60)} h`;
+  return `${Math.floor(min / 1440)} días`;
 }
 // Momento del registro más reciente que no esté en el futuro, o null.
 function lastTime(entries){
@@ -903,11 +1036,16 @@ function setValue(input, value){
   input.dispatchEvent(new Event('input', { bubbles:true }));
 }
 
-// Botones − y +: un toque cambia de uno en uno; si se mantienen, siguen solos.
+// Botones − y +: con el campo vacío, el primer toque pone el valor habitual.
+// Después cambian de uno en uno y, si se mantienen, siguen solos.
 document.querySelectorAll('.stepper').forEach(stepper => {
   const input = stepper.querySelector('input');
   stepper.querySelectorAll('button').forEach(btn => {
-    const step = () => setValue(input, Math.max(0, (numberOrNull(input) || 0) + Number(btn.dataset.step)));
+    const step = () => {
+      const n = numberOrNull(input);
+      setValue(input, n === null && input.dataset.habitual ? input.dataset.habitual
+                    : Math.max(0, (n || 0) + Number(btn.dataset.step)));
+    };
     let timer, held = false;
     const repeat = () => { held = true; step(); timer = setTimeout(repeat, 90); };
     btn.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); timer = setTimeout(repeat, 450); });
@@ -921,7 +1059,7 @@ document.querySelectorAll('.stepper').forEach(stepper => {
 
 // Se guarda la hora de inicio, no los segundos: así sigue contando
 // aunque el móvil cierre la app o se bloquee la pantalla.
-function createTimer({ q, key, onStart, onRestore, onStop }){
+function createTimer({ q, key, onStart, onRestore, onStop, onTick }){
   let start = 0;
   let tick;
 
@@ -935,19 +1073,15 @@ function createTimer({ q, key, onStart, onRestore, onStop }){
   }
   function render(){
     const running = !!start;
-    q('timerStart').hidden = running;
     q('duracionStepper').hidden = running;
-    q('timerClock').hidden = !running;
-    q('timerStop').hidden = !running;
+    q('contando').hidden = !running;
     clearInterval(tick);
-    if(running){
-      showElapsed();
-      tick = setInterval(showElapsed, 1000);
-    }
+    if(running) tick = setInterval(onTick, 1000);
+    onTick();
   }
-  function showElapsed(){
+  function clock(){
     const sec = Math.floor((Date.now() - start) / 1000);
-    q('timerClock').textContent = `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
+    return `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
   }
   function stop(){
     if(!start) return;
@@ -966,21 +1100,17 @@ function createTimer({ q, key, onStart, onRestore, onStop }){
     render();
   }
 
-  q('timerStart').addEventListener('click', () => {
+  function begin(){
     set(Date.now());
     onStart();
-    q('timerStop').focus({ preventScroll:true });
-  });
-  q('timerStop').addEventListener('click', () => {
-    stop();
-    q('timerStart').focus({ preventScroll:true });
-  });
-  return { stop, sync, get running(){ return !!start; } };
+  }
+  const inicio = () => { const d = new Date(start); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  return { begin, stop, sync, clock, inicio, get running(){ return !!start; } };
 }
 
 /* ---------- Formulario con hora, sitio y duración (váter y ducha) ---------- */
 
-function createForm({ q, tipo, timerKey, numeros, interruptores, opcionales = [], nombre, onUpdate = () => {}, onSaved }){
+function createForm({ q, tipo, timerKey, borradorKey, numeros, interruptores, opcionales = [], fijos = {}, parecidos = () => true, nombre, onUpdate = () => {}, onSaved }){
   const store = stores[tipo];
   const form = q('form');
   const fecha = q('fecha'), hora = q('hora'), sitio = q('sitio'), duracion = q('duracion');
@@ -1002,8 +1132,43 @@ function createForm({ q, tipo, timerKey, numeros, interruptores, opcionales = []
       update();
     },
     onRestore: setNow,
-    onStop: min => setValue(duracion, min)
+    onStop: min => setValue(duracion, min),
+    onTick: () => renderCabecera()
   });
+
+  function aMedias(){
+    return timer.running || horaManual || [...numeros, ...opcionales].some(n => q(n).value) ||
+           interruptores.some(i => q(i).checked);
+  }
+  function leer(){
+    const datos = { fecha: fecha.value, hora: hora.value, sitio: sitio.value.trim() };
+    [...numeros, ...opcionales].forEach(n => { datos[n] = numberOrNull(q(n)); });
+    interruptores.forEach(i => { datos[i] = Number(q(i).checked); });
+    return datos;
+  }
+  function guardarBorrador(){
+    try{
+      if(aMedias()) localStorage.setItem(borradorKey, JSON.stringify({ ...leer(), horaManual, guardado: Date.now() }));
+      else localStorage.removeItem(borradorKey);
+    }catch(e){}
+  }
+  // Al abrir la app: lo que quedó a medias o, si no hay nada, el sitio más habitual.
+  function recuperar(){
+    let b = null;
+    try{ b = JSON.parse(localStorage.getItem(borradorKey)); }catch(e){}
+    const edad = b ? Date.now() - b.guardado : NaN;
+    if(edad >= 0 && edad <= BORRADOR_MAX_MS) rellenar(b, b.horaManual);
+    else sitio.value = sitiosPorUso()[0] || '';
+  }
+  // Media de los últimos registros parecidos; es lo que ponen − y + con el campo vacío.
+  function renderHabituales(){
+    const actual = leer();
+    numeros.forEach(n => {
+      const con = store.entries.filter(e => e[n] != null && parecidos(e, actual))
+        .sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 20);
+      q(n).dataset.habitual = con.length < MIN_HABITUAL ? '' : Math.round(average(con, n));
+    });
+  }
 
   function update(){
     const complete = [fecha, hora, sitio, ...numeros.map(q)]
@@ -1013,46 +1178,62 @@ function createForm({ q, tipo, timerKey, numeros, interruptores, opcionales = []
     q('chips').querySelectorAll('button').forEach(b => {
       b.setAttribute('aria-pressed', b.textContent === actual);
     });
+    renderHabituales();
+    guardarBorrador();
     onUpdate();
   }
-  function renderSitios(){
-    const counts = new Map();
+  // Primero los más usados en los últimos días; los empates y el resto, por su uso total.
+  function sitiosPorUso(){
+    const now = new Date();
+    const desde = localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - DIAS_SITIOS));
+    const usos = new Map();
     store.entries.forEach(e => {
       const s = (e.sitio || '').trim();
-      if(s) counts.set(s, (counts.get(s) || 0) + 1);
+      if(!s) return;
+      const u = usos.get(s) || { recientes: 0, total: 0 };
+      u.total++;
+      if(e.fecha >= desde && e.fecha <= localDate(now)) u.recientes++;
+      usos.set(s, u);
     });
-    const sorted = [...counts.keys()].sort((a,b) => counts.get(b) - counts.get(a));
+    return [...usos.keys()].sort((a, b) =>
+      usos.get(b).recientes - usos.get(a).recientes || usos.get(b).total - usos.get(a).total);
+  }
+  function renderSitios(){
+    const sorted = sitiosPorUso();
     q('sitioList').innerHTML = sorted.map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
     q('chips').innerHTML = sorted.slice(0, MAX_SITIOS)
       .map(s => `<button type="button">${escapeHtml(s)}</button>`).join('');
   }
 
-  // Devuelve al formulario un registro deshecho, para corregirlo.
-  function restore(entry){
-    fecha.value = entry.fecha;
-    hora.value = entry.hora;
-    horaManual = true;
-    sitio.value = entry.sitio;
-    [...numeros, ...opcionales].forEach(n => { q(n).value = entry[n] ?? ''; });
-    interruptores.forEach(i => { q(i).checked = !!entry[i]; });
+  function rellenar(datos, manual){
+    fecha.value = datos.fecha;
+    hora.value = datos.hora;
+    horaManual = !!manual;
+    sitio.value = datos.sitio;
+    [...numeros, ...opcionales].forEach(n => { q(n).value = datos[n] ?? ''; });
+    interruptores.forEach(i => { q(i).checked = !!datos[i]; });
     update();
   }
+  // Devuelve al formulario un registro deshecho, para corregirlo.
+  const restore = entry => rellenar(entry, true);
 
   form.addEventListener('input', update);
   form.addEventListener('change', update);
   [fecha, hora].forEach(el => el.addEventListener('input', () => { horaManual = true; }));
   q('chips').addEventListener('click', ev => {
     const btn = ev.target.closest('button');
-    if(btn) setValue(sitio, sitio.value.trim() === btn.textContent ? '' : btn.textContent);
+    if(btn) setValue(sitio, btn.textContent);
   });
   form.addEventListener('submit', ev => {
     ev.preventDefault();
     timer.stop();
-    const entry = { id: newId(), fecha: fecha.value, hora: hora.value };
-    numeros.forEach(n => { entry[n] = numberOrNull(q(n)); });
-    entry.sitio = sitio.value.trim();
-    interruptores.forEach(i => { entry[i] = Number(q(i).checked); });
-    opcionales.forEach(o => { entry[o] = numberOrNull(q(o)); });
+    const { fecha: dia, hora: h, sitio: lugar, ...resto } = leer();
+    const entry = { id: newId(), fecha: dia, hora: h };
+    numeros.forEach(n => { entry[n] = resto[n]; });
+    entry.sitio = lugar;
+    interruptores.forEach(i => { entry[i] = resto[i]; });
+    opcionales.forEach(o => { entry[o] = resto[o]; });
+    Object.assign(entry, fijos);
     const saved = store.add(entry);
 
     // Se vacía todo menos el sitio, que suele repetirse
@@ -1066,14 +1247,18 @@ function createForm({ q, tipo, timerKey, numeros, interruptores, opcionales = []
   setNow();
   return {
     timer,
+    recuperar,
+    get aMedias(){ return aMedias(); },
     refresh(){ renderSitios(); update(); },
     // En el móvil la app puede quedarse abierta horas en segundo plano: al volver,
     // la hora se pone al día salvo que haya un registro a medias.
     wake(){
       timer.sync();
-      const aMedias = timer.running || horaManual || [...numeros, ...opcionales].some(n => q(n).value) ||
-                      interruptores.some(i => q(i).checked);
-      if(!aMedias && Date.now() - horaPuesta > HORA_CADUCA_MS) setNow();
+      if(aMedias() || Date.now() - horaPuesta <= HORA_CADUCA_MS) return;
+      setNow();
+      sitio.value = sitiosPorUso()[0] || '';
+      renderSitios();
+      update();
     }
   };
 }
@@ -1260,7 +1445,9 @@ const vater = {
   borrar: 'los registros de váter',
   summary(){
     const t = lastTime(stores.vater.entries);
-    return t ? `Última vez ${timeAgo(t)}` : 'Todavía no hay registros';
+    if(!t) return ['Nada aún', 'Apunta aquí el primero'];
+    const pasado = elapsed(t);
+    return pasado ? [pasado, 'desde la última vez'] : ['Ahora', 'fue la última vez'];
   },
   refresh(){ vater.history.render(); vater.form.refresh(); },
   wake(){ vater.form.wake(); vater.history.render(); }
@@ -1282,9 +1469,10 @@ vater.history = createHistory({
   onRemove: id => removeEntry('vater', id)
 });
 vater.form = createForm({
-  q: $, tipo: 'vater', timerKey: TIMER_KEY,
+  q: $, tipo: 'vater', timerKey: TIMER_KEY, borradorKey: BORRADOR_KEY,
   numeros: ['duracion', 'papel'],
-  interruptores: ['perfect', 'lactosa', 'masturbacion'],
+  interruptores: ['perfect', 'masturbacion'],
+  fijos: { lactosa: 0 }, // ya no se pregunta, pero su columna sigue en la hoja
   opcionales: ['bristol'],
   nombre: 'Registro guardado',
   onUpdate(){ renderPaper(); renderBristol(); },
@@ -1300,10 +1488,11 @@ const ducha = {
   summary(){
     const list = stores.ducha.entries;
     const t = lastTime(list);
-    if(!t) return 'Todavía no hay duchas';
+    if(!t) return ['Nada aún', 'Apunta aquí la primera'];
     const pelo = lastTime(list.filter(e => e.pelo));
-    const texto = `Última ducha ${timeAgo(t)}`;
-    return !pelo ? texto : pelo === t ? `${texto}, con lavado de pelo` : `${texto}, pelo ${timeAgo(pelo)}`;
+    const pasado = elapsed(t);
+    const texto = pasado ? 'desde la última ducha' : 'fue la última ducha';
+    return [pasado || 'Ahora', !pelo ? texto : pelo === t ? `${texto}, con lavado de pelo` : `${texto}, pelo hace ${elapsed(pelo)}`];
   },
   refresh(){ ducha.history.render(); ducha.form.refresh(); },
   wake(){ ducha.form.wake(); ducha.history.render(); }
@@ -1324,7 +1513,8 @@ ducha.history = createHistory({
   onRemove: id => removeEntry('ducha', id)
 });
 ducha.form = createForm({
-  q: qDucha, tipo: 'ducha', timerKey: TIMER_DUCHA_KEY,
+  q: qDucha, tipo: 'ducha', timerKey: TIMER_DUCHA_KEY, borradorKey: BORRADOR_DUCHA_KEY,
+  parecidos: (e, actual) => !!e.pelo === !!actual.pelo, // lavarse el pelo alarga la ducha
   numeros: ['duracion'],
   interruptores: ['pelo', 'afeitado'],
   nombre: 'Ducha guardada',
@@ -1347,20 +1537,37 @@ function todosLosCuidados(){
     .map(e => ({ id: e.id, fecha: e.fecha, hora: e.hora, cuidado: 'afeitado', deDucha: true, esperaClave: true }));
   return [...conEspera(stores.cuidado.entries), ...enDucha];
 }
-function cuidadoTexto(fechas){
+// Días desde la última vez y cada cuántos suele tocar (null con menos de tres fechas).
+function ritmo(fechas){
   const hoy = localDate(new Date());
   const pasadas = [...new Set(fechas)].filter(f => f <= hoy).sort();
-  if(!pasadas.length) return 'Sin apuntar todavía';
+  if(!pasadas.length) return null;
   const entre = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 86400000);
   const ultima = pasadas[pasadas.length - 1];
-  const dias = entre(ultima, hoy);
-  const hace = dias === 0 ? 'Hoy' : dias === 1 ? 'Ayer' : `Hace ${daysText(dias)}`;
-  if(pasadas.length < 3) return hace;
-  const media = Math.round(entre(pasadas[0], ultima) / (pasadas.length - 1));
-  if(media <= 1) return `${hace}, sueles a diario`;
+  return {
+    dias: entre(ultima, hoy),
+    media: pasadas.length < 3 ? null : Math.round(entre(pasadas[0], ultima) / (pasadas.length - 1))
+  };
+}
+function cuidadoTexto(fechas){
+  const r = ritmo(fechas);
+  if(!r) return 'Sin apuntar todavía';
+  const hace = r.dias === 0 ? 'Hoy' : r.dias === 1 ? 'Ayer' : `Hace ${daysText(r.dias)}`;
+  if(r.media === null) return hace;
+  if(r.media <= 1) return `${hace}, sueles a diario`;
   // Si la unidad es la misma no se repite: "Hace 6 semanas, sueles cada 4"
-  const [n, unidad] = daysText(media).split(' ');
+  const [n, unidad] = daysText(r.media).split(' ');
   return `${hace}, sueles cada ${n}${hace.endsWith(unidad) ? '' : ' ' + unidad}`;
+}
+// El cuidado que más toca: el más pasado respecto a su ritmo o, sin ritmo conocido, el más antiguo.
+function cuidadoPendiente(){
+  const todos = todosLosCuidados();
+  const lista = Object.keys(CUIDADOS)
+    .map(clave => ({ clave, ...ritmo(todos.filter(e => e.cuidado === clave).map(e => e.fecha)) }))
+    .filter(c => c.dias != null);
+  const conRitmo = lista.filter(c => c.media !== null);
+  const urgencia = c => conRitmo.length ? c.dias / Math.max(c.media, 1) : c.dias;
+  return (conRitmo.length ? conRitmo : lista).sort((a, b) => urgencia(b) - urgencia(a))[0];
 }
 function renderCuidados(){
   const todos = todosLosCuidados();
@@ -1388,7 +1595,13 @@ $('cuidadosBotones').addEventListener('click', ev => {
 const cuidados = {
   tipo: 'cuidado',
   borrar: 'los cuidados',
-  summary: () => 'Un toque para apuntar cada cosa',
+  summary(){
+    const c = cuidadoPendiente();
+    if(!c) return ['Nada aún', 'Un toque para apuntar cada cosa'];
+    const [desde, hecho] = CUIDADOS_FRASES[c.clave];
+    if(c.dias < 2) return [c.dias ? 'Ayer' : 'Hoy', hecho];
+    return [daysText(c.dias), c.media === null ? desde : `${desde}, sueles ${c.media <= 1 ? 'a diario' : 'cada ' + daysText(c.media)}`];
+  },
   refresh(){ renderCuidados(); cuidados.history.render(); },
   wake(){
     if(Date.now() - cuidadosFechaPuesta > HORA_CADUCA_MS) cuidadosHoy();
@@ -1411,8 +1624,30 @@ function refreshAll(){
   Object.values(pestanas).forEach(p => p.refresh());
   renderComun();
 }
+// El dato grande: el cronómetro si está en marcha y, si no, el tiempo desde la última vez.
+function renderCabecera(){
+  const { form, summary } = pestanas[activa];
+  const running = !!form?.timer.running;
+  const [dato, texto] = running ? [form.timer.clock(), `Empezaste a las ${form.timer.inicio()}`] : summary();
+  $('dato').textContent = dato;
+  $('dato').classList.toggle('long', dato.length > (form ? 7 : 9)); // con botón hay menos sitio
+  $('last').textContent = texto;
+  $('cronoBtn').hidden = !form;
+  $('cronoBtn').classList.toggle('on', running);
+  $('cronoTexto').textContent = running ? 'Parar' : 'Empezar';
+  document.querySelectorAll('.tabs button').forEach(b => {
+    b.classList.toggle('timing', !!pestanas[b.dataset.tab].form?.timer.running);
+  });
+}
+$('cronoBtn').addEventListener('click', () => {
+  const { timer } = pestanas[activa].form;
+  if(timer.running) timer.stop();
+  else timer.begin();
+  $('dato').classList.add('salta');
+  reanimar($('dato'));
+});
 function renderComun(){
-  $('last').textContent = pestanas[activa].summary();
+  renderCabecera();
   $('wipeBtn').textContent = `Borrar ${pestanas[activa].borrar}`;
   const conectada = !!claveHoja();
   $('connectBtn').textContent = !conectada ? 'Conectar con la hoja'
@@ -1422,8 +1657,16 @@ function renderComun(){
   $('connectNote').hidden = !nota;
   $('connectNote').textContent = nota;
 }
+// El navegador pinta su barra del color de la cabecera.
+function renderThemeColor(){
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--hero').trim();
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = color; });
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderThemeColor);
 function showTab(nombre){
   activa = nombre;
+  document.documentElement.dataset.tab = nombre; // de aquí salen los colores
+  renderThemeColor();
   document.querySelectorAll('.tabs button').forEach(b => {
     if(b.dataset.tab === nombre) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
@@ -1434,9 +1677,21 @@ function showTab(nombre){
 document.querySelector('.tabs').addEventListener('click', ev => {
   const btn = ev.target.closest('button');
   if(!btn) return;
-  showTab(btn.dataset.tab);
+  if(btn.dataset.tab !== activa){
+    document.documentElement.classList.add('animar');
+    $('dato').classList.remove('salta');
+    reanimar($('dato'), $('last'));
+    showTab(btn.dataset.tab);
+  }
   scrollTo(0, 0);
 });
+
+// Repite la animación de unos elementos que ya estaban a la vista.
+function reanimar(...els){
+  els.forEach(el => { el.style.animation = 'none'; });
+  void document.body.offsetWidth;
+  els.forEach(el => { el.style.animation = ''; });
+}
 
 /* ---------- Deshacer ---------- */
 
@@ -1451,6 +1706,8 @@ function entregarConDeshacer(tipo, entry, saved, texto, restore){
   undo = { tipo, entry, restore, timer: setTimeout(flushUndo, DESHACER_MS) };
   $('toastText').textContent = texto;
   $('toast').hidden = false;
+  $('dato').classList.add('salta');
+  reanimar($('dato'));
 }
 function closeUndo(){
   const cerrado = undo;
@@ -1520,12 +1777,6 @@ function trendHoras(entries){
   return seccion(titulo, columnas(horas, horas.map((n, h) => `A las ${h} h: ${plural(n, 'vez', 'veces')}`),
     horas.map((_, h) => h % 6 === 0 ? h : ''), resumen));
 }
-function trendGrupos(titulo, nombres, grupos, filas){
-  if(grupos.some(g => g.length < MIN_DATOS)){
-    return seccion(titulo, faltan(`Hacen falta al menos ${MIN_DATOS} registros de cada. Llevas ${grupos[0].length} ${nombres[0].toLowerCase()} y ${grupos[1].length} ${nombres[1].toLowerCase()}.`));
-  }
-  return seccion(titulo, tabla(['', ...nombres], [['Registros', ...grupos.map(g => g.length)], ...filas.map(([n, f]) => [n, ...grupos.map(f)])]));
-}
 function trendBristol(entries){
   const con = entries.filter(e => e.bristol);
   const titulo = 'Tipo de heces';
@@ -1564,8 +1815,6 @@ const tendencias = {
     return ['Tendencias de váter',
       trendPeriodos(l, [['Veces al día', alDia], duracion, papel, perfect]) +
       trendHoras(l) +
-      trendGrupos('Lactosa', ['Con lactosa', 'Sin lactosa'], [l.filter(e => e.lactosa), l.filter(e => !e.lactosa)],
-        [duracion, papel, perfect, ['Tipo medio', media('bristol')]]) +
       trendBristol(l) + trendSitios(l)];
   },
   ducha(l){
@@ -1770,12 +2019,16 @@ document.addEventListener('visibilitychange', () => {
   retryPending();
 });
 
+setInterval(renderCabecera, 30000); // el tiempo de la cabecera avanza con la app abierta
+
 cuidadosHoy();
 vater.form.timer.sync();
 ducha.form.timer.sync();
+vater.form.recuperar();
+ducha.form.recuperar();
 refreshAll();
-// Se abre siempre en Váter, salvo que haya una ducha cronometrándose.
-showTab(ducha.form.timer.running && !vater.form.timer.running ? 'ducha' : 'vater');
+// Se abre en Váter, salvo que solo haya una ducha cronometrándose o a medias.
+showTab(ducha.form.aMedias && !vater.form.aMedias ? 'ducha' : 'vater');
 retryPending();
 </script>
 </body>
