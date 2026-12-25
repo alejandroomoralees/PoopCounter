@@ -6,9 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Poop Counter">
-<meta name="theme-color" content="#F2F2F7">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Poop Counter</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   :root{
     --bg-light: #F2F2F7;
@@ -25,6 +26,7 @@
     --ok: #34C759;
   }
   :root{
+    color-scheme: light dark;
     --bg: var(--bg-light);
     --card: var(--card-light);
     --fg: var(--ink);
@@ -235,7 +237,8 @@
     font-family:inherit;
     font-size:14px;
     cursor:pointer;
-    padding:0 2px;
+    padding:10px 12px;
+    margin:-10px -12px -10px -5px;
   }
   .empty{
     text-align:center;
@@ -258,7 +261,7 @@
   }
   .export:active{ border-color:var(--accent); }
 
-  .wipe{
+  .more, .wipe{
     width:100%;
     text-align:center;
     background:none;
@@ -269,6 +272,7 @@
     padding:8px;
     cursor:pointer;
   }
+  .more{ margin:-16px 0 0; }
 </style>
 </head>
 <body>
@@ -309,36 +313,37 @@
     </div>
 
     <div class="field toggle-field">
-      <label>¿Perfect?</label>
-      <div class="toggle" data-field="perfect">
-        <button type="button" data-val="1">Sí</button>
-        <button type="button" data-val="0" class="active">No</button>
+      <label id="perfectLabel">¿Perfect?</label>
+      <div class="toggle" data-field="perfect" role="group" aria-labelledby="perfectLabel">
+        <button type="button" data-val="1" aria-pressed="false">Sí</button>
+        <button type="button" data-val="0" class="active" aria-pressed="true">No</button>
       </div>
     </div>
 
     <div class="field toggle-field">
-      <label>¿Por lactosa?</label>
-      <div class="toggle" data-field="lactosa">
-        <button type="button" data-val="1">Sí</button>
-        <button type="button" data-val="0" class="active">No</button>
+      <label id="lactosaLabel">¿Por lactosa?</label>
+      <div class="toggle" data-field="lactosa" role="group" aria-labelledby="lactosaLabel">
+        <button type="button" data-val="1" aria-pressed="false">Sí</button>
+        <button type="button" data-val="0" class="active" aria-pressed="true">No</button>
       </div>
     </div>
 
     <div class="field toggle-field">
-      <label>¿Te has masturbado?</label>
-      <div class="toggle" data-field="masturbacion">
-        <button type="button" data-val="1">Sí</button>
-        <button type="button" data-val="0" class="active">No</button>
+      <label id="masturbacionLabel">¿Te has masturbado?</label>
+      <div class="toggle" data-field="masturbacion" role="group" aria-labelledby="masturbacionLabel">
+        <button type="button" data-val="1" aria-pressed="false">Sí</button>
+        <button type="button" data-val="0" class="active" aria-pressed="true">No</button>
       </div>
     </div>
 
     <button type="submit" class="submit" id="submitBtn">Guardar registro</button>
-    <div class="saved-flash" id="flash">Guardado</div>
+    <div class="saved-flash" id="flash" aria-hidden="true">Guardado</div>
   </form>
 
   <div class="divider"><div class="l"></div><span>ÚLTIMOS REGISTROS</span><div class="l"></div></div>
 
   <div class="entries" id="entries"></div>
+  <button class="more" id="moreBtn" hidden></button>
 
   <div class="divider"><div class="l"></div><span>DATOS</span><div class="l"></div></div>
 
@@ -349,22 +354,43 @@
 
 <script>
 const STORE_KEY = 'bitacora_entries_v1';
+const PENDING_KEY = 'bitacora_pendientes_v1'; // ids que no llegaron a la hoja de cálculo
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwtGoFmCs_ItXVMwD99lgtulMZd5T6PRHSivKoqJWucTdXtzA-BrKCZJx61cVWA4Mqbhw/exec';
 
-function loadEntries(){
+const MAX_VISIBLES = 8;
+const HORA_CADUCA_MS = 30 * 60 * 1000;
+
+function loadList(key){
   try{
-    const raw = localStorage.getItem(STORE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const list = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(list) ? list : [];
   }catch(e){
     return [];
   }
 }
+function loadEntries(){
+  return loadList(STORE_KEY);
+}
 function saveEntries(entries){
   try{
     localStorage.setItem(STORE_KEY, JSON.stringify(entries));
+    return true;
   }catch(e){
     alert('No se pudo guardar el registro en este dispositivo.');
+    return false;
   }
+}
+function setPending(id, pending){
+  const ids = loadList(PENDING_KEY).filter(p => p !== id);
+  if(pending) ids.push(id);
+  try{ localStorage.setItem(PENDING_KEY, JSON.stringify(ids)); }catch(e){}
+}
+function escapeHtml(text){
+  return String(text ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
+function localDate(d){
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 }
 
 let entries = loadEntries();
@@ -375,17 +401,22 @@ const horaInput = document.getElementById('hora');
 const countEl = document.getElementById('count');
 const entriesEl = document.getElementById('entries');
 const flash = document.getElementById('flash');
+const moreBtn = document.getElementById('moreBtn');
+let mostrarTodos = false;
 
 const toggles = {};
+function setToggle(t, val){
+  toggles[t.dataset.field] = val;
+  t.querySelectorAll('button').forEach(b => {
+    const on = Number(b.dataset.val) === val;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on);
+  });
+}
 document.querySelectorAll('.toggle').forEach(t => {
-  const field = t.dataset.field;
-  toggles[field] = 0;
+  setToggle(t, 0);
   t.querySelectorAll('button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      t.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      toggles[field] = parseInt(btn.dataset.val, 10);
-    });
+    btn.addEventListener('click', () => setToggle(t, Number(btn.dataset.val)));
   });
 });
 
@@ -416,57 +447,102 @@ function updateSitioSuggestions(){
     counts[s] = (counts[s] || 0) + 1;
   });
   const sorted = Object.keys(counts).sort((a,b) => counts[b] - counts[a]);
-  sitioList.innerHTML = sorted.map(s => `<option value="${s.replace(/"/g,'&quot;')}"></option>`).join('');
+  sitioList.innerHTML = sorted.map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
 }
 
+let horaPuesta = 0;       // cuándo se rellenó la hora automáticamente
+let horaManual = false;   // el usuario ha cambiado la fecha o la hora
 function setNow(){
   const now = new Date();
   const pad = n => String(n).padStart(2, '0');
-  fechaInput.value = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+  fechaInput.value = localDate(now);
   horaInput.value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  horaPuesta = now.getTime();
+  horaManual = false;
 }
+[fechaInput, horaInput].forEach(el => el.addEventListener('input', () => { horaManual = true; }));
 setNow();
+
+// En el móvil la app puede quedarse abierta horas en segundo plano: al volver,
+// la hora se pone al día salvo que haya un registro a medias.
+function refreshStaleTime(){
+  const aMedias = horaManual || duracionInput.value || papelInput.value ||
+                  Object.values(toggles).some(Boolean);
+  if(!aMedias && Date.now() - horaPuesta > HORA_CADUCA_MS) setNow();
+}
 
 function render(){
   countEl.textContent = entries.length === 1 ? '1 registro' : `${entries.length} registros`;
 
   if(entries.length === 0){
     entriesEl.innerHTML = '<div class="empty">Aún no hay registros</div>';
+    moreBtn.hidden = true;
     return;
   }
 
+  moreBtn.hidden = entries.length <= MAX_VISIBLES;
+  moreBtn.textContent = mostrarTodos ? 'Ver menos' : `Ver los ${entries.length} registros`;
+  const pending = loadList(PENDING_KEY);
+
   const sorted = [...entries].sort((a,b) => (b.fecha+b.hora).localeCompare(a.fecha+a.hora));
-  entriesEl.innerHTML = sorted.slice(0, 8).map(e => {
+  entriesEl.innerHTML = (mostrarTodos ? sorted : sorted.slice(0, MAX_VISIBLES)).map(e => {
     const [y,m,d] = e.fecha.split('-');
+    const meta = [`${d}/${m} ${e.hora}`];
+    if(e.sitio) meta.push(e.sitio);
+    if(e.duracion != null) meta.push(`${e.duracion}min`);
+    if(pending.includes(e.id)) meta.push('sin enviar');
     const tags = [];
     if(e.perfect) tags.push('<span class="tag on">perfect</span>');
     if(e.lactosa) tags.push('<span class="tag on">lactosa</span>');
     if(e.masturbacion) tags.push('<span class="tag on">+</span>');
     if(!tags.length) tags.push('<span class="tag">—</span>');
     return `<div class="entry">
-      <div class="meta">${d}/${m} ${e.hora} · ${e.sitio}${e.duracion ? ' · '+e.duracion+'min' : ''}</div>
+      <div class="meta">${escapeHtml(meta.join(' · '))}</div>
       <div class="tags">${tags.join('')}<button onclick="removeEntry('${e.id}')" aria-label="Eliminar">✕</button></div>
     </div>`;
   }).join('');
 }
 
-window.removeEntry = function(id){
-  entries = entries.filter(e => e.id !== id);
-  saveEntries(entries);
+moreBtn.addEventListener('click', () => {
+  mostrarTodos = !mostrarTodos;
+  render();
+});
+
+function refresh(){
   render();
   updateSitioSuggestions();
+}
+
+// Antes de modificar la lista se relee del dispositivo, por si otra pestaña la ha cambiado.
+window.removeEntry = function(id){
+  if(!confirm('¿Eliminar este registro?')) return;
+  entries = loadEntries().filter(e => e.id !== id);
+  saveEntries(entries);
+  setPending(id, false);
+  refresh();
 };
 
+const sending = new Set();
 function sendToSheet(entry){
+  if(sending.has(entry.id)) return;
+  sending.add(entry.id);
   fetch(SHEET_URL, {
     method: 'POST',
     mode: 'no-cors',
+    keepalive: true, // que el envío termine aunque se cierre la app justo después
     headers: { 'Content-Type': 'text/plain' },
     body: JSON.stringify(entry)
-  }).catch(() => {
-    // Sin conexión o fallo de red: el registro ya está a salvo en local,
-    // se podrá reintentar el envío más adelante si hace falta.
+  }).then(() => false, () => true).then(failed => {
+    // Si falla la red, el registro queda apuntado y se reintenta más tarde.
+    sending.delete(entry.id);
+    setPending(entry.id, failed && entries.some(e => e.id === entry.id));
+    render();
   });
+}
+function retryPending(){
+  if(document.hidden) return;
+  const pending = loadList(PENDING_KEY);
+  entries.filter(e => pending.includes(e.id)).forEach(sendToSheet);
 }
 
 form.addEventListener('submit', (ev) => {
@@ -477,28 +553,24 @@ form.addEventListener('submit', (ev) => {
     hora: horaInput.value,
     duracion: document.getElementById('duracion').value ? parseInt(document.getElementById('duracion').value, 10) : null,
     papel: document.getElementById('papel').value ? parseInt(document.getElementById('papel').value, 10) : null,
-    sitio: document.getElementById('sitio').value,
+    sitio: sitioInput.value.trim(),
     perfect: toggles.perfect,
     lactosa: toggles.lactosa,
     masturbacion: toggles.masturbacion
   };
-  entries.push(entry);
-  saveEntries(entries);
+  entries = [...loadEntries(), entry];
+  const saved = saveEntries(entries);
   sendToSheet(entry);
-  render();
 
   // reset toggles to "No", reset time to now, keep sitio selection
-  document.querySelectorAll('.toggle').forEach(t => {
-    t.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-    t.querySelector('button[data-val="0"]').classList.add('active');
-    toggles[t.dataset.field] = 0;
-  });
+  document.querySelectorAll('.toggle').forEach(t => setToggle(t, 0));
   document.getElementById('duracion').value = '';
   document.getElementById('papel').value = '';
   setNow();
-  updateSitioSuggestions();
+  refresh();
   checkComplete();
 
+  if(!saved) return;
   flash.classList.add('show');
   setTimeout(() => flash.classList.remove('show'), 1200);
 });
@@ -526,10 +598,10 @@ document.getElementById('exportBtn').addEventListener('click', () => {
     ws['!cols'] = [{wch:11},{wch:7},{wch:14},{wch:12},{wch:16},{wch:9},{wch:9},{wch:13}];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Registros');
-    const today = new Date().toISOString().slice(0,10);
+    const today = localDate(new Date());
     XLSX.writeFile(wb, `bitacora_${today}.xlsx`);
   }catch(e){
-    alert('No se pudo generar el archivo Excel.');
+    alert('No se pudo generar el archivo Excel. Comprueba la conexión y vuelve a abrir la app.');
   }
 });
 
@@ -538,13 +610,25 @@ document.getElementById('wipeBtn').addEventListener('click', () => {
   if(confirm('¿Seguro que quieres borrar todos los registros? Esto no se puede deshacer.')){
     entries = [];
     saveEntries(entries);
-    render();
+    try{ localStorage.removeItem(PENDING_KEY); }catch(e){}
+    refresh();
   }
 });
 
-render();
-updateSitioSuggestions();
+window.addEventListener('storage', () => {
+  entries = loadEntries();
+  refresh();
+});
+window.addEventListener('online', retryPending);
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) return;
+  refreshStaleTime();
+  retryPending();
+});
+
+refresh();
 checkComplete();
+retryPending();
 </script>
 </body>
 </html>
