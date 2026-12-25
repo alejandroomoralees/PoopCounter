@@ -10,12 +10,13 @@
  */
 const CLAVE = '';
 
+const VERSION = 3; // la app avisa si la hoja tiene una versión anterior
 const IDS = '_ids'; // pestaña oculta con lo ya recibido, para no duplicar filas
 
 const TIPOS = {
-  // El váter sigue en la primera pestaña, con las mismas columnas de siempre
+  // El váter sigue en la primera pestaña, con las columnas de siempre y el tipo de heces al final
   vater: {
-    fila: d => [d.fecha, d.hora, d.duracion, d.sitio, d.papel, d.perfect, d.lactosa, d.masturbacion]
+    fila: d => [d.fecha, d.hora, d.duracion, d.sitio, d.papel, d.perfect, d.lactosa, d.masturbacion, d.bristol]
   },
   ducha: {
     pestana: 'Duchas',
@@ -42,7 +43,7 @@ function recibir(texto) {
   const { clave, accion, tipo, registro } = JSON.parse(texto.slice(3));
   // Con la clave vacía no se acepta nada
   if (!CLAVE || clave !== String(CLAVE)) return { status: 'error', error: 'clave' };
-  if (accion === 'probar') return { status: 'ok' };
+  if (accion === 'probar') return { status: 'ok', version: VERSION };
   if (!Object.keys(TIPOS).includes(tipo) || !registro || !registro.id) return { status: 'error', error: 'datos' };
 
   const lock = LockService.getScriptLock();
@@ -58,7 +59,7 @@ function recibir(texto) {
       ids.appendRow([registro.id]);
       SpreadsheetApp.flush();
     }
-    return { status: 'ok' };
+    return { status: 'ok', version: VERSION };
   } finally {
     lock.releaseLock();
   }

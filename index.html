@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Poop Counter">
+<meta name="apple-mobile-web-app-title" content="Tracker">
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<title>Poop Counter</title>
+<title>Tracker</title>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   :root{
@@ -32,6 +32,7 @@
     --paper-shade: #E9EDF3;
     --perforation: #AEB6C3;
     --core: #C39B74;
+    --brown: #8A5A33;
     /* Veces al día en el calendario */
     --n1: #84B9F3; --n1-fg: #000000;
     --n2: #2370CD; --n2-fg: #FFFFFF;
@@ -52,6 +53,7 @@
       --paper: #ECEFF4;
       --paper-shade: #CDD3DD;
       --perforation: #8992A1;
+      --brown: #C08A5B;
       --n1: #1757AC; --n1-fg: #FFFFFF;
       --n2: #338CED; --n2-fg: #000000;
       --n3: #B6D5F8; --n3-fg: #000000;
@@ -306,7 +308,80 @@
     transition:background .2s, color .2s;
   }
   .submit.ready{background:var(--accent); color:#FFFFFF;}
-  .submit.saved{background:var(--ok); color:#FFFFFF;}
+  /* Siempre a mano, por encima de las pestañas */
+  .pane .submit{
+    position:sticky;
+    bottom:calc(58px + env(safe-area-inset-bottom));
+    z-index:1;
+    box-shadow:0 0 0 8px var(--bg);
+  }
+
+  /* Tipo de heces (escala de Bristol) */
+  .bristol{padding:9px 16px 12px; position:relative;}
+  .bristol::before{content:''; position:absolute; top:0; left:16px; right:0; height:1px; background:var(--line);}
+  .bristol-head{display:flex; justify-content:space-between; align-items:baseline; gap:12px;}
+  .bristol-head span:last-child{font-size:14px; color:var(--sub); text-align:right;}
+  .bristol-types{display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:8px;}
+  .bristol-types button{
+    height:48px;
+    padding:4px 0 2px;
+    border-radius:9px;
+    background:var(--control);
+    font-size:13px;
+    line-height:1.1;
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+  }
+  .bristol-types svg{width:34px; max-width:92%; height:22px; fill:var(--brown); stroke:none;}
+  .bristol-types [aria-pressed="true"]{background:var(--tint); box-shadow:inset 0 0 0 2px var(--accent-text); font-weight:700;}
+
+  /* Aviso con Deshacer */
+  .toast{
+    position:fixed; left:50%; bottom:calc(58px + env(safe-area-inset-bottom)); z-index:3;
+    transform:translateX(-50%);
+    width:min(428px, calc(100vw - 32px));
+    min-height:52px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:0 6px 0 18px;
+    border-radius:14px;
+    background:var(--ok);
+    color:#FFFFFF;
+    font-weight:600;
+  }
+  .toast button{min-height:44px; padding:0 14px; font-weight:600; text-decoration:underline; text-underline-offset:3px;}
+  .toast button:focus-visible{outline-color:#FFFFFF; outline-offset:-4px;}
+
+  /* Tendencias */
+  .trends-btn{width:100%; margin-top:10px; border-radius:14px; background:var(--card); color:var(--accent-text); text-align:left;}
+  .trends{
+    width:100%;
+    max-width:520px;
+    max-height:88vh;
+    margin:auto auto 0;
+    padding:0 20px calc(28px + env(safe-area-inset-bottom));
+    border-radius:18px 18px 0 0;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .trends-head{position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; min-height:60px; background:var(--card);}
+  .trends-head button{min-width:44px; min-height:44px; padding:0; color:var(--accent-text); font-weight:600;}
+  .trends h3{margin:26px 0 0; font-size:17px; font-weight:600;}
+  .trends p{margin:4px 0 0;}
+  .trends table{width:100%; margin-top:8px; border-collapse:collapse; font-size:15px; font-variant-numeric:tabular-nums;}
+  .trends th{font-weight:400; color:var(--sub); text-align:right; padding:7px 0 7px 10px; font-size:14px;}
+  .trends td{text-align:right; padding:7px 0 7px 10px; font-weight:600;}
+  .trends tr > :first-child{text-align:left; padding-left:0;}
+  .trends tbody th{font-size:15px; color:var(--fg);}
+  .trends tbody tr{border-top:1px solid var(--line);}
+  .cols{display:flex; align-items:flex-end; gap:2px; height:96px; margin-top:12px; border-bottom:1px solid var(--line);}
+  .cols span{flex:1; height:100%; display:flex; align-items:flex-end; justify-content:center;}
+  .cols i{width:100%; max-width:24px; border-radius:4px 4px 0 0; background:var(--n2);}
+  .cols span:hover i, .cols span.on i{background:var(--n3);}
+  .ticks{display:flex; gap:2px; font-size:12px; color:var(--sub);}
+  .ticks span{flex:1 1 0; width:0; display:flex; justify-content:center; padding-top:4px; white-space:nowrap;}
+  .bars{display:grid; grid-template-columns:minmax(0,max-content) 1fr auto; gap:8px 10px; align-items:center; margin-top:10px; font-size:15px;}
+  .bars span:first-child, .bars .name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:130px;}
+  .bars i{height:12px; min-width:2px; border-radius:0 4px 4px 0; background:var(--n2);}
+  .bars b{font-weight:600; font-variant-numeric:tabular-nums;}
   .submit:active{transform:scale(.99);}
 
   /* Historial */
@@ -451,6 +526,9 @@
     .tabs button{flex:none; flex-direction:row; gap:8px; height:44px; padding:0 16px; border-radius:22px; font-size:15px;}
     .tabs [aria-current]{background:var(--tint);}
     .data{width:calc(50% - 20px); margin-left:auto;}
+    .pane .submit{position:static; box-shadow:none;}
+    .toast{bottom:24px;}
+    .trends{margin:auto; border-radius:18px;}
     .pane{
       display:grid;
       grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -468,7 +546,7 @@
 <main class="sheet">
 
   <header>
-    <h1>Poop Counter</h1>
+    <h1>Tracker</h1>
     <p class="last" id="last"></p>
   </header>
 
@@ -531,13 +609,26 @@
           <p>Tira del papel para sacar cuadros</p>
         </div>
 
+        <div class="bristol" role="group" aria-labelledby="bristolLabel">
+          <div class="bristol-head"><span id="bristolLabel">Tipo</span><span id="bristolTexto"></span></div>
+          <div class="bristol-types" id="bristolTipos">
+            <button type="button" data-tipo="1" data-texto="Bolas duras separadas" aria-pressed="false" aria-label="Tipo 1: Bolas duras separadas"><svg viewBox="0 0 34 22" aria-hidden="true"><circle cx="6" cy="14" r="3.6"/><circle cx="14" cy="8" r="3.4"/><circle cx="21" cy="15" r="3.7"/><circle cx="28.5" cy="8.5" r="3.3"/></svg>1</button>
+            <button type="button" data-tipo="2" data-texto="Alargada con bultos" aria-pressed="false" aria-label="Tipo 2: Alargada con bultos"><svg viewBox="0 0 34 22" aria-hidden="true"><circle cx="7" cy="12" r="4.6"/><circle cx="13" cy="9.8" r="5"/><circle cx="19" cy="12.2" r="5"/><circle cx="25.5" cy="10.2" r="4.8"/><circle cx="16" cy="13.5" r="4.5"/></svg>2</button>
+            <button type="button" data-tipo="3" data-texto="Alargada con grietas" aria-pressed="false" aria-label="Tipo 3: Alargada con grietas"><svg viewBox="0 0 34 22" aria-hidden="true"><rect x="2" y="6.5" width="30" height="9.5" rx="4.7"/><path d="M8.5 6.5l1.5 4M15 16l-1.2-4.2M20.5 6.5l1.3 4.5M26 16l-1.2-3.8" style="stroke:var(--control);stroke-width:1.5;stroke-linecap:round;fill:none"/></svg>3</button>
+            <button type="button" data-tipo="4" data-texto="Alargada, lisa y blanda" aria-pressed="false" aria-label="Tipo 4: Alargada, lisa y blanda"><svg viewBox="0 0 34 22" aria-hidden="true"><path d="M5 14c5 2.5 8-6 13-5.5s6 5 11 2" style="stroke:var(--brown);stroke-width:7.5;stroke-linecap:round;fill:none"/></svg>4</button>
+            <button type="button" data-tipo="5" data-texto="Trozos blandos" aria-pressed="false" aria-label="Tipo 5: Trozos blandos"><svg viewBox="0 0 34 22" aria-hidden="true"><ellipse cx="8" cy="8" rx="5.5" ry="4"/><ellipse cx="18.5" cy="15" rx="5.8" ry="4"/><ellipse cx="27" cy="7.5" rx="5" ry="3.8"/></svg>5</button>
+            <button type="button" data-tipo="6" data-texto="Trozos pastosos" aria-pressed="false" aria-label="Tipo 6: Trozos pastosos"><svg viewBox="0 0 34 22" aria-hidden="true"><path d="M3 15c-1-3 2-3 2.5-5S9 9 10.5 7s4 1 5.5 0 3 1.5 5 .5 2.5 2.5 5 2.5 1.5 3.5 4 4.5-1.5 3.5-4 2.5-3 1.5-5.5.5-3.5 1.5-6 .5-4 1-6-.5S4 18 3 15z"/></svg>6</button>
+            <button type="button" data-tipo="7" data-texto="Líquida" aria-pressed="false" aria-label="Tipo 7: Líquida"><svg viewBox="0 0 34 22" aria-hidden="true"><ellipse cx="17" cy="15" rx="14.5" ry="4.2"/><path d="M11 2.5c1.6 2.2 2.3 3.2 2.3 4.3a2.3 2.3 0 0 1-4.6 0c0-1.1.7-2.1 2.3-4.3zM22 1c1.6 2.2 2.3 3.2 2.3 4.3a2.3 2.3 0 0 1-4.6 0c0-1.1.7-2.1 2.3-4.3z"/></svg>7</button>
+          </div>
+          <input type="hidden" id="bristol">
+        </div>
+
         <label class="row switch">Perfect <input type="checkbox" role="switch" id="perfect"></label>
         <label class="row switch">Por lactosa <input type="checkbox" role="switch" id="lactosa"></label>
         <label class="row switch">Masturbación <input type="checkbox" role="switch" id="masturbacion"></label>
       </div>
 
-      <button type="submit" class="submit" id="submitBtn" data-label="Guardar registro">Guardar registro</button>
-      <div class="sr-only" role="status" id="status"></div>
+      <button type="submit" class="submit" id="submitBtn">Guardar registro</button>
     </form>
 
     <section class="history" aria-labelledby="historyTitle">
@@ -556,6 +647,7 @@
         <div class="legend"><span><i class="n1"></i>1 vez</span><span><i class="n2"></i>2</span><span><i class="n3"></i>3 o más</span></div>
         <dl class="stats" id="stats"></dl>
       </div>
+      <button type="button" class="row trends-btn" data-trends="vater">Ver tendencias <svg width="9" height="15" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 7 7-7 7"/></svg></button>
 
       <div class="list-head">
         <h3 id="listTitle">Últimos registros</h3>
@@ -602,8 +694,7 @@
         <label class="row switch">Afeitado <input type="checkbox" role="switch" id="ducha-afeitado"></label>
       </div>
 
-      <button type="submit" class="submit" id="ducha-submitBtn" data-label="Guardar ducha">Guardar ducha</button>
-      <div class="sr-only" role="status" id="ducha-status"></div>
+      <button type="submit" class="submit" id="ducha-submitBtn">Guardar ducha</button>
     </form>
 
     <section class="history" aria-labelledby="ducha-historyTitle">
@@ -622,6 +713,7 @@
         <div class="legend"><span><i class="n1"></i>1 vez</span><span><i class="n2"></i>2</span><span><i class="n3"></i>3 o más</span></div>
         <dl class="stats" id="ducha-stats"></dl>
       </div>
+      <button type="button" class="row trends-btn" data-trends="ducha">Ver tendencias <svg width="9" height="15" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 7 7-7 7"/></svg></button>
 
       <div class="list-head">
         <h3 id="ducha-listTitle">Últimos registros</h3>
@@ -641,7 +733,6 @@
         </div>
         <div id="cuidadosBotones"></div>
       </div>
-      <div class="sr-only" role="status" id="cuidados-status"></div>
     </div>
 
     <section class="history" aria-labelledby="cuidados-listTitle">
@@ -656,7 +747,7 @@
   </div>
 
   <div class="data">
-    <p class="note" id="connectNote" hidden>Las duchas y los cuidados se guardan en este dispositivo. Conecta la hoja para enviarlos también allí.</p>
+    <p class="note" id="connectNote" hidden></p>
     <div class="group actions">
       <button type="button" class="row" id="exportBtn">Descargar Excel</button>
       <button type="button" class="row" id="connectBtn"></button>
@@ -665,6 +756,13 @@
   </div>
 
 </main>
+
+<div role="status" id="toastStatus"><div class="toast" id="toast" hidden><span id="toastText"></span><button type="button" id="undoBtn">Deshacer</button></div></div>
+
+<dialog class="trends" id="trendsDialog" aria-labelledby="trendsTitle">
+  <div class="trends-head"><h2 id="trendsTitle"></h2><button type="button" id="trendsClose">Listo</button></div>
+  <div id="trendsBody"></div>
+</dialog>
 
 <dialog id="connectDialog" aria-labelledby="connectTitle">
   <form id="connectForm">
@@ -691,6 +789,8 @@ const MAX_VISIBLES = 8;
 const MAX_SITIOS = 6;
 const HORA_CADUCA_MS = 30 * 60 * 1000;
 const CRONO_MAX_MS = 3 * 60 * 60 * 1000;      // más que esto es un cronómetro olvidado
+const DESHACER_MS = 6000;
+const VERSION_SCRIPT = 3;                     // versión de apps-script.gs que necesita esta app
 const CUIDADOS = { afeitado:'Afeitado', unas:'Uñas', peluqueria:'Peluquería' };
 
 const $ = id => document.getElementById(id);
@@ -880,7 +980,7 @@ function createTimer({ q, key, onStart, onRestore, onStop }){
 
 /* ---------- Formulario con hora, sitio y duración (váter y ducha) ---------- */
 
-function createForm({ q, tipo, timerKey, numeros, interruptores, onUpdate = () => {}, onSaved }){
+function createForm({ q, tipo, timerKey, numeros, interruptores, opcionales = [], nombre, onUpdate = () => {}, onSaved }){
   const store = stores[tipo];
   const form = q('form');
   const fecha = q('fecha'), hora = q('hora'), sitio = q('sitio'), duracion = q('duracion');
@@ -927,17 +1027,15 @@ function createForm({ q, tipo, timerKey, numeros, interruptores, onUpdate = () =
       .map(s => `<button type="button">${escapeHtml(s)}</button>`).join('');
   }
 
-  let savedTimer;
-  function showSaved(){
-    submitBtn.classList.add('saved');
-    submitBtn.textContent = 'Guardado';
-    q('status').textContent = 'Registro guardado';
-    clearTimeout(savedTimer);
-    savedTimer = setTimeout(() => {
-      submitBtn.classList.remove('saved');
-      submitBtn.textContent = submitBtn.dataset.label;
-      q('status').textContent = '';
-    }, 1400);
+  // Devuelve al formulario un registro deshecho, para corregirlo.
+  function restore(entry){
+    fecha.value = entry.fecha;
+    hora.value = entry.hora;
+    horaManual = true;
+    sitio.value = entry.sitio;
+    [...numeros, ...opcionales].forEach(n => { q(n).value = entry[n] ?? ''; });
+    interruptores.forEach(i => { q(i).checked = !!entry[i]; });
+    update();
   }
 
   form.addEventListener('input', update);
@@ -954,15 +1052,15 @@ function createForm({ q, tipo, timerKey, numeros, interruptores, onUpdate = () =
     numeros.forEach(n => { entry[n] = numberOrNull(q(n)); });
     entry.sitio = sitio.value.trim();
     interruptores.forEach(i => { entry[i] = Number(q(i).checked); });
+    opcionales.forEach(o => { entry[o] = numberOrNull(q(o)); });
     const saved = store.add(entry);
-    sendToSheet(tipo, entry);
 
     // Se vacía todo menos el sitio, que suele repetirse
     interruptores.forEach(i => { q(i).checked = false; });
-    numeros.forEach(n => { q(n).value = ''; });
+    [...numeros, ...opcionales].forEach(n => { q(n).value = ''; });
     setNow();
     onSaved(entry);
-    if(saved) showSaved();
+    entregarConDeshacer(tipo, entry, saved, nombre, restore);
   });
 
   setNow();
@@ -973,7 +1071,7 @@ function createForm({ q, tipo, timerKey, numeros, interruptores, onUpdate = () =
     // la hora se pone al día salvo que haya un registro a medias.
     wake(){
       timer.sync();
-      const aMedias = timer.running || horaManual || numeros.some(n => q(n).value) ||
+      const aMedias = timer.running || horaManual || [...numeros, ...opcionales].some(n => q(n).value) ||
                       interruptores.some(i => q(i).checked);
       if(!aMedias && Date.now() - horaPuesta > HORA_CADUCA_MS) setNow();
     }
@@ -1018,6 +1116,22 @@ paper.addEventListener('pointerup', ev => {
   pull = null;
 });
 paper.addEventListener('pointercancel', () => { pull = null; });
+
+/* ---------- Escala de Bristol ---------- */
+
+$('bristolTipos').addEventListener('click', ev => {
+  const btn = ev.target.closest('button');
+  if(btn) setValue($('bristol'), $('bristol').value === btn.dataset.tipo ? '' : btn.dataset.tipo);
+});
+function renderBristol(){
+  const elegido = $('bristol').value;
+  $('bristolTexto').textContent = '';
+  $('bristolTipos').querySelectorAll('button').forEach(b => {
+    const on = b.dataset.tipo === elegido;
+    b.setAttribute('aria-pressed', on);
+    if(on) $('bristolTexto').textContent = b.dataset.texto;
+  });
+}
 
 /* ---------- Historial ---------- */
 
@@ -1082,7 +1196,7 @@ function createHistory({ q, entries, describe, stats, onRemove }){
         <div class="what">
           <div class="top"><span>${escapeHtml(title)}</span><span class="tags">${tagsHtml}</span></div>
           <div class="meta">${escapeHtml(meta)}</div>
-          ${pending.includes(e.id) && !e.esperaClave ? '<div class="meta pending">Sin enviar a la hoja</div>' : ''}
+          ${pending.includes(e.id) && !e.esperaClave && undo?.entry.id !== e.id ? '<div class="meta pending">Sin enviar a la hoja</div>' : ''}
         </div>
         ${e.deDucha ? '' : `<button type="button" data-id="${escapeHtml(e.id)}" aria-label="Eliminar ${escapeHtml(title)}"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m1 1 10 10M11 1 1 11"/></svg></button>`}
       </li>`;
@@ -1156,7 +1270,7 @@ vater.history = createHistory({
   entries: () => stores.vater.entries,
   describe: e => ({
     title: `${dayName(e.fecha)}, ${e.hora}`,
-    meta: detalles(e, e.papel != null && plural(e.papel, 'cuadro', 'cuadros')),
+    meta: detalles(e, e.papel != null && plural(e.papel, 'cuadro', 'cuadros'), e.bristol && `tipo ${e.bristol}`),
     tags: [e.perfect && 'Perfect', e.lactosa && 'Lactosa', e.masturbacion && '+'].filter(Boolean)
   }),
   stats: list => [
@@ -1171,7 +1285,9 @@ vater.form = createForm({
   q: $, tipo: 'vater', timerKey: TIMER_KEY,
   numeros: ['duracion', 'papel'],
   interruptores: ['perfect', 'lactosa', 'masturbacion'],
-  onUpdate: renderPaper,
+  opcionales: ['bristol'],
+  nombre: 'Registro guardado',
+  onUpdate(){ renderPaper(); renderBristol(); },
   onSaved(entry){ vater.history.showMonth(entry.fecha); refreshAll(); }
 });
 
@@ -1211,6 +1327,7 @@ ducha.form = createForm({
   q: qDucha, tipo: 'ducha', timerKey: TIMER_DUCHA_KEY,
   numeros: ['duracion'],
   interruptores: ['pelo', 'afeitado'],
+  nombre: 'Ducha guardada',
   onSaved(entry){ ducha.history.showMonth(entry.fecha); refreshAll(); }
 });
 
@@ -1264,9 +1381,8 @@ $('cuidadosBotones').addEventListener('click', ev => {
   const cuidado = btn.dataset.cuidado;
   const entry = { id: newId(), fecha: cuidadosFecha.value, cuidado };
   const saved = stores.cuidado.add(entry);
-  sendToSheet('cuidado', entry);
   refreshAll();
-  if(saved) qCuidados('status').textContent = `${CUIDADOS[cuidado]} apuntado`;
+  entregarConDeshacer('cuidado', entry, saved, `${CUIDADOS[cuidado]}: apuntado`);
 });
 
 const cuidados = {
@@ -1301,7 +1417,10 @@ function renderComun(){
   const conectada = !!claveHoja();
   $('connectBtn').textContent = !conectada ? 'Conectar con la hoja'
                               : claveRechazada ? 'La hoja rechaza la clave: revisar' : 'Hoja conectada';
-  $('connectNote').hidden = conectada || activa === 'vater';
+  const nota = conectada && scriptAntiguo ? 'Tu hoja tiene una versión anterior del script y no guarda el tipo de heces. Pega la nueva y publícala.'
+             : !conectada && activa !== 'vater' ? 'Las duchas y los cuidados se guardan en este dispositivo. Conecta la hoja para enviarlos también allí.' : '';
+  $('connectNote').hidden = !nota;
+  $('connectNote').textContent = nota;
 }
 function showTab(nombre){
   activa = nombre;
@@ -1319,12 +1438,182 @@ document.querySelector('.tabs').addEventListener('click', ev => {
   scrollTo(0, 0);
 });
 
+/* ---------- Deshacer ---------- */
+
+// El envío a la hoja espera unos segundos para que un error no llegue a ella.
+// Mientras tanto el registro queda como pendiente, por si se cierra la app.
+let undo = null; // { tipo, entry, restore, timer }
+
+function entregarConDeshacer(tipo, entry, saved, texto, restore){
+  flushUndo();
+  if(!saved) return sendToSheet(tipo, entry);
+  setPending([entry.id], true);
+  undo = { tipo, entry, restore, timer: setTimeout(flushUndo, DESHACER_MS) };
+  $('toastText').textContent = texto;
+  $('toast').hidden = false;
+}
+function closeUndo(){
+  const cerrado = undo;
+  if(cerrado) clearTimeout(cerrado.timer);
+  undo = null;
+  $('toast').hidden = true;
+  return cerrado;
+}
+function flushUndo(){
+  const u = closeUndo();
+  if(u && stores[u.tipo].entries.some(e => e.id === u.entry.id)) sendToSheet(u.tipo, u.entry);
+}
+$('undoBtn').addEventListener('click', () => {
+  const u = closeUndo();
+  if(!u) return;
+  removeEntry(u.tipo, u.entry.id);
+  showTab(Object.keys(pestanas).find(n => pestanas[n].tipo === u.tipo));
+  if(u.restore) u.restore(u.entry);
+});
+window.addEventListener('pagehide', flushUndo);
+
+/* ---------- Tendencias ---------- */
+
+const MIN_DATOS = 5; // con menos registros no se saca ninguna conclusión
+
+function tabla(cabeceras, filas){
+  return `<table><thead><tr>${cabeceras.map(c => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${
+    filas.map(([nombre, ...v]) => `<tr><th scope="row">${nombre}</th>${v.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+// Al tocar una columna, su valor sustituye al texto de encima.
+function columnas(valores, textos, marcas, resumen){
+  const max = Math.max(...valores);
+  return `<p class="cols-text" data-resumen="${escapeHtml(resumen)}">${escapeHtml(resumen)}</p>
+    <div class="cols" role="img" aria-label="${escapeHtml(textos.filter((t, i) => valores[i]).join('; '))}">${
+      valores.map((v, i) => `<span data-texto="${escapeHtml(textos[i])}"><i style="height:${v / max * 100}%"></i></span>`).join('')}</div>
+    <div class="ticks" aria-hidden="true">${marcas.map(m => `<span>${m}</span>`).join('')}</div>`;
+}
+function porcentaje(list, prueba){
+  return list.length ? Math.round(list.filter(prueba).length / list.length * 100) + ' %' : '–';
+}
+function seccion(titulo, html){
+  return `<h3>${titulo}</h3>${html}`;
+}
+const faltan = texto => `<p>${texto}</p>`;
+
+// Compara los últimos 30 días con los 30 anteriores; meses naturales serían
+// injustos con el mes en curso, que está a medias.
+function trendPeriodos(entries, filas){
+  const now = new Date();
+  const hace = n => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  const primera = entries.map(e => e.fecha).sort()[0];
+  const titulo = 'Últimos 30 días';
+  if(!primera || primera > hace(59)) return seccion(titulo, faltan('Cuando lleves 60 días apuntando, aquí se compararán con los 30 anteriores.'));
+  const entre = (desde, hasta) => entries.filter(e => e.fecha > hace(desde) && e.fecha <= hace(hasta));
+  const ahora = entre(30, 0), antes = entre(60, 30);
+  if(Math.min(ahora.length, antes.length) < MIN_DATOS) return seccion(titulo, faltan(`Hacen falta al menos ${MIN_DATOS} registros en estos 30 días y en los 30 anteriores.`));
+  return seccion(titulo, tabla(['', 'Ahora', '30 anteriores'], filas.map(([n, f]) => [n, f(ahora), f(antes)])));
+}
+function trendHoras(entries){
+  const titulo = 'A qué hora';
+  if(entries.length < MIN_DATOS) return seccion(titulo, faltan(`Hacen falta al menos ${MIN_DATOS} registros.`));
+  const horas = Array(24).fill(0);
+  entries.forEach(e => { horas[Number(e.hora.slice(0, 2))]++; });
+  const tramo = h => horas[h] + horas[(h + 1) % 24] + horas[(h + 2) % 24];
+  const mejor = horas.map((_, h) => h).reduce((a, h) => tramo(h) > tramo(a) ? h : a, 0);
+  const resumen = `Lo más habitual, de ${mejor} a ${(mejor + 3) % 24} h: ${Math.round(tramo(mejor) / entries.length * 100)} %`;
+  return seccion(titulo, columnas(horas, horas.map((n, h) => `A las ${h} h: ${plural(n, 'vez', 'veces')}`),
+    horas.map((_, h) => h % 6 === 0 ? h : ''), resumen));
+}
+function trendGrupos(titulo, nombres, grupos, filas){
+  if(grupos.some(g => g.length < MIN_DATOS)){
+    return seccion(titulo, faltan(`Hacen falta al menos ${MIN_DATOS} registros de cada. Llevas ${grupos[0].length} ${nombres[0].toLowerCase()} y ${grupos[1].length} ${nombres[1].toLowerCase()}.`));
+  }
+  return seccion(titulo, tabla(['', ...nombres], [['Registros', ...grupos.map(g => g.length)], ...filas.map(([n, f]) => [n, ...grupos.map(f)])]));
+}
+function trendBristol(entries){
+  const con = entries.filter(e => e.bristol);
+  const titulo = 'Tipo de heces';
+  if(con.length < MIN_DATOS) return seccion(titulo, faltan(`Hacen falta al menos ${MIN_DATOS} registros con tipo. Llevas ${con.length}.`));
+  const tipos = [1,2,3,4,5,6,7];
+  const n = tipos.map(t => con.filter(e => e.bristol === t).length);
+  return seccion(titulo, columnas(n, tipos.map((t, i) => `Tipo ${t}: ${plural(n[i], 'vez', 'veces')}`), tipos,
+    `Entre 3 y 4, lo considerado normal: ${porcentaje(con, e => e.bristol === 3 || e.bristol === 4)}`));
+}
+function trendSitios(entries){
+  const porSitio = {};
+  entries.forEach(e => { if(e.sitio) (porSitio['s:' + e.sitio] ??= []).push(e); });
+  const sitios = Object.entries(porSitio).filter(([, l]) => l.length >= MIN_DATOS)
+    .map(([k, l]) => [k.slice(2), Math.round(l.filter(e => e.perfect).length / l.length * 100)])
+    .sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const titulo = 'Perfect según el sitio';
+  if(!sitios.length) return seccion(titulo, faltan(`Hacen falta al menos ${MIN_DATOS} registros en un mismo sitio.`));
+  return seccion(titulo, `<div class="bars">${sitios.map(([s, v]) =>
+    `<span class="name">${escapeHtml(s)}</span><i style="width:${v}%"></i><b>${v} %</b>`).join('')}</div>`);
+}
+function trendPelo(entries){
+  const dias = [...new Set(entries.filter(e => e.pelo).map(e => e.fecha))].sort();
+  const titulo = 'Lavado de pelo';
+  if(dias.length < 3) return seccion(titulo, faltan('Hacen falta al menos 3 lavados.'));
+  const media = (parseDate(dias[dias.length - 1]) - parseDate(dias[0])) / 86400000 / (dias.length - 1);
+  return seccion(titulo, `<p>${media < 1.05 ? 'Te lo lavas a diario.' : `Te lo lavas cada ${numText(media)} días de media.`}</p>`);
+}
+
+const media = (key, unidad = '') => l => numText(average(l, key), unidad);
+const alDia = l => numText(l.length / 30);
+const tendencias = {
+  vater(l){
+    const perfect = ['Perfect', g => porcentaje(g, e => e.perfect)];
+    const duracion = ['Duración media', media('duracion', ' min')];
+    const papel = ['Papel medio', media('papel')];
+    return ['Tendencias de váter',
+      trendPeriodos(l, [['Veces al día', alDia], duracion, papel, perfect]) +
+      trendHoras(l) +
+      trendGrupos('Lactosa', ['Con lactosa', 'Sin lactosa'], [l.filter(e => e.lactosa), l.filter(e => !e.lactosa)],
+        [duracion, papel, perfect, ['Tipo medio', media('bristol')]]) +
+      trendBristol(l) + trendSitios(l)];
+  },
+  ducha(l){
+    return ['Tendencias de ducha',
+      trendPeriodos(l, [
+        ['Duchas al día', alDia],
+        ['Con lavado de pelo', g => media('duracion', ' min')(g.filter(e => e.pelo))],
+        ['Sin lavado', g => media('duracion', ' min')(g.filter(e => !e.pelo))]
+      ]) + trendPelo(l) + trendHoras(l)];
+  }
+};
+document.querySelectorAll('[data-trends]').forEach(btn => btn.addEventListener('click', () => {
+  const tipo = btn.dataset.trends;
+  const [titulo, html] = tendencias[tipo](stores[tipo].entries);
+  $('trendsTitle').textContent = titulo;
+  $('trendsBody').innerHTML = html;
+  $('trendsDialog').showModal();
+  $('trendsDialog').scrollTop = 0;
+}));
+$('trendsClose').addEventListener('click', () => $('trendsDialog').close());
+$('trendsDialog').addEventListener('click', ev => {
+  if(ev.target === $('trendsDialog')) $('trendsDialog').close(); // toque fuera
+  const col = ev.target.closest('.cols > span');
+  if(col) showColumn(col);
+});
+$('trendsDialog').addEventListener('pointerover', ev => {
+  const col = ev.pointerType === 'mouse' && ev.target.closest('.cols > span');
+  if(col) showColumn(col);
+});
+function showColumn(col){
+  const cols = col.parentElement;
+  cols.querySelectorAll('.on').forEach(c => c.classList.remove('on'));
+  col.classList.add('on');
+  cols.previousElementSibling.textContent = col.dataset.texto;
+  cols.onpointerleave = ev => {
+    if(ev.pointerType !== 'mouse') return;
+    col.classList.remove('on');
+    cols.previousElementSibling.textContent = cols.previousElementSibling.dataset.resumen;
+  };
+}
+
 /* ---------- Envío a la hoja de cálculo ---------- */
 
 // Sin clave, el váter se envía como siempre y las duchas y cuidados esperan:
 // el script antiguo los mezclaría con las filas del váter. Con clave se usa el
 // formato nuevo (apps-script.gs), que confirma cada registro y no duplica filas.
 let claveRechazada = false;
+let scriptAntiguo = false; // la hoja funciona, pero no guarda los campos nuevos
 const sending = new Set();
 
 function conEspera(entries){
@@ -1338,7 +1627,9 @@ async function postHoja(datos){
     headers: { 'Content-Type': 'text/plain' },
     body: 'v2:' + JSON.stringify(datos)
   });
-  return res.json();
+  const datosHoja = await res.json();
+  if(datosHoja.status === 'ok') scriptAntiguo = (datosHoja.version || 2) < VERSION_SCRIPT;
+  return datosHoja;
 }
 async function entregar(tipo, entry){
   const clave = claveHoja();
@@ -1348,6 +1639,7 @@ async function entregar(tipo, entry){
     return status === 'ok';
   }
   if(tipo !== 'vater') return false;
+  setPending([entry.id], false); // este formato no evita duplicados: solo se repite si falla
   await fetch(SHEET_URL, {
     method: 'POST',
     mode: 'no-cors',
@@ -1371,7 +1663,7 @@ async function sendToSheet(tipo, entry){
 async function retryPending(){
   if(document.hidden) return;
   for(const id of loadList(PENDING_KEY)){
-    if(!loadList(PENDING_KEY).includes(id)) continue; // ya enviado o borrado mientras tanto
+    if(undo?.entry.id === id || !loadList(PENDING_KEY).includes(id)) continue; // ya enviado o borrado mientras tanto
     for(const tipo of Object.keys(stores)){
       if(tipo !== 'vater' && !claveHoja()) continue;
       const entry = stores[tipo].entries.find(e => e.id === id);
@@ -1418,12 +1710,13 @@ $('exportBtn').addEventListener('click', () => {
   const siNo = v => v ? 'Sí' : 'No';
   const comunes = e => ({ 'Fecha': e.fecha, 'Hora': e.hora, 'Duración (min)': e.duracion ?? '', 'Sitio': e.sitio });
   const hojas = [
-    ['Registros', stores.vater.entries, [11,7,14,12,16,9,9,13], e => ({
+    ['Registros', stores.vater.entries, [11,7,14,12,16,9,9,13,14], e => ({
       ...comunes(e),
       'Cuadros de papel': e.papel ?? '',
       'Perfect': siNo(e.perfect),
       'Lactosa': siNo(e.lactosa),
-      'Masturbación': siNo(e.masturbacion)
+      'Masturbación': siNo(e.masturbacion),
+      'Tipo (Bristol)': e.bristol ?? ''
     })],
     ['Duchas', stores.ducha.entries, [11,7,14,12,14,9], e => ({
       ...comunes(e),
@@ -1471,7 +1764,7 @@ window.addEventListener('storage', () => {
 });
 window.addEventListener('online', retryPending);
 document.addEventListener('visibilitychange', () => {
-  if(document.hidden) return;
+  if(document.hidden) return flushUndo();
   Object.values(pestanas).forEach(p => p.wake());
   renderComun();
   retryPending();
